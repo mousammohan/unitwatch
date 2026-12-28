@@ -8,13 +8,14 @@ import {
   EyeOff,
   FileText,
   Flag,
+  LayoutGrid,
+  List,
   Lock,
   Mail,
   MessageSquare,
   Printer,
   Search,
   ShieldCheck,
-  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -37,8 +38,8 @@ import type {
   RecipeEntry,
   ReviewDecision,
 } from '../engine/types';
-import { useCountUp } from '../hooks/useCountUp';
-import { AuditVisualBreakdown } from './AuditVisuals';
+import { BentoDashboard } from './BentoDashboard';
+import type { BentoFilterKey } from './BentoDashboard';
 
 interface ResultsViewProps {
   result: AuditResult;
@@ -52,19 +53,6 @@ interface ResultsViewProps {
   onSaveSnapshot: () => void;
   onToast: (msg: string) => void;
 }
-
-type FilterKey =
-  | 'all'
-  | 'alerts'
-  | 'shrinkflation'
-  | 'hold_violated'
-  | 'increased'
-  | 'needs_review'
-  | 'warnings'
-  | 'decreased'
-  | 'new'
-  | 'removed'
-  | 'unchanged';
 
 const STATUS_LABELS: Record<AuditStatus, string> = {
   hold_violated: 'Hold Breached',
@@ -91,7 +79,8 @@ export function ResultsView({
   onSaveSnapshot,
   onToast,
 }: ResultsViewProps) {
-  const [filter, setFilter] = useState<FilterKey>('all');
+  const [filter, setFilter] = useState<BentoFilterKey>('all');
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [query, setQuery] = useState('');
   const [modalMode, setModalMode] = useState<'dispute' | 'customer' | 'credit' | null>(null);
 
@@ -138,7 +127,12 @@ export function ResultsView({
 
   const { summary } = result;
   const alertsTotal =
-    summary.holdViolated + summary.shrinkflation + summary.increased + summary.needsReview + summary.dataWarnings + summary.incompatible;
+    summary.holdViolated +
+    summary.shrinkflation +
+    summary.increased +
+    summary.needsReview +
+    summary.dataWarnings +
+    summary.incompatible;
 
   const recipeImpacts = useMemo(
     () => computeRecipeImpacts(result, recipes),
@@ -193,7 +187,7 @@ export function ResultsView({
     );
   };
 
-  const filterChips: Array<{ key: FilterKey; label: string; count: number }> = [
+  const filterChips: Array<{ key: BentoFilterKey; label: string; count: number }> = [
     { key: 'all', label: 'All', count: summary.totalRows },
     { key: 'alerts', label: 'Action Needed', count: alertsTotal },
     { key: 'hold_violated', label: 'Hold Breached', count: summary.holdViolated },
@@ -207,115 +201,56 @@ export function ResultsView({
     { key: 'unchanged', label: 'Unchanged', count: summary.unchanged },
   ];
 
-  const kpiHolds = useCountUp(summary.holdViolated);
-  const kpiShrink = useCountUp(summary.shrinkflation);
-  const kpiInc = useCountUp(summary.increased);
-  const kpiWarn = useCountUp(summary.dataWarnings + summary.incompatible);
-  const kpiDec = useCountUp(summary.decreased);
-  const kpiImpact = useCountUp(summary.monthlyNetImpact, 540);
-
   return (
     <div id="audit-results">
-      {insight && (
-        <section className="insight-card" aria-label="Top profit fix recommendation">
-          <div className="insight-left">
-            <div className="insight-kicker">
-              <Sparkles size={13} />
-              Zero-AI Action Insight · Fix 1 Thing First
-            </div>
-            <div className="insight-title">{insight.headline}</div>
-            <div className="insight-detail">{insight.detail}</div>
-          </div>
-          <div className="insight-right">
-            <div className="insight-stat">
-              <div className="insight-money mono">
-                {formatMoney(insight.savingsMonthly, insight.currency, 0)}/mo
-              </div>
-              <div className="insight-sub mono">
-                {formatMoney(insight.savingsAnnual, insight.currency, 0)}/yr impact
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm insight-btn"
-              onClick={insight.source === 'recipe' ? onOpenRecipes : () => setModalMode('credit')}
-            >
-              {insight.source === 'recipe' ? 'View Menu Ripple' : 'Open Credit Memo'}
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* KPI Summary Strip */}
-      <div className="kpi-strip">
-        <button type="button" className="kpi-box danger" onClick={() => setFilter('hold_violated')}>
-          <div className="kpi-label">Hold Breached</div>
-          <div className="kpi-val">{Math.round(kpiHolds)}</div>
-          <div className="kpi-sub">
-            {summary.holdExpiringSoon > 0 ? `${summary.holdExpiringSoon} expiring ≤30d` : 'Active locks'}
-          </div>
-        </button>
-
-        <button type="button" className="kpi-box orange" onClick={() => setFilter('shrinkflation')}>
-          <div className="kpi-label">Shrinkflation</div>
-          <div className="kpi-val">{Math.round(kpiShrink)}</div>
-          <div className="kpi-sub">Smaller pack size</div>
-        </button>
-
-        <button type="button" className="kpi-box orange" onClick={() => setFilter('increased')}>
-          <div className="kpi-label">Price Increases</div>
-          <div className="kpi-val">{Math.round(kpiInc)}</div>
-          <div className="kpi-sub">Above alert limit</div>
-        </button>
-
-        <button type="button" className="kpi-box amber" onClick={() => setFilter('warnings')}>
-          <div className="kpi-label">Data Warnings</div>
-          <div className="kpi-val">{Math.round(kpiWarn)}</div>
-          <div className="kpi-sub">Barcode / dup / unit</div>
-        </button>
-
-        <button type="button" className="kpi-box teal" onClick={() => setFilter('decreased')}>
-          <div className="kpi-label">Decreased</div>
-          <div className="kpi-val">{Math.round(kpiDec)}</div>
-          <div className="kpi-sub">Lower unit cost</div>
-        </button>
-
-        <div className={`kpi-box ${summary.monthlyNetImpact > 0 ? 'orange' : 'teal'}`}>
-          <div className="kpi-label">
-            {summary.hasExplicitQty ? 'Monthly Impact' : 'Est. Pack Impact'}
-          </div>
-          <div className="kpi-val">
-            {summary.monthlyNetImpact > 0 ? '+' : ''}
-            {formatMoney(Math.round(kpiImpact), summary.currency, 0)}
-          </div>
-          <div className="kpi-sub">
-            {summary.hasExplicitQty
-              ? `${formatMoney(summary.annualNetImpact, summary.currency, 0)}/yr projected`
-              : 'Map Monthly Qty for total'}
-          </div>
-        </div>
-      </div>
-
-      <AuditVisualBreakdown
-        summary={summary}
+      {/* Merivo + CoreFlow Signature Bento Dashboard */}
+      <BentoDashboard
+        result={result}
+        insight={insight}
+        claimPack={claimPack}
         activeFilter={filter}
-        onSelectFilter={(k) => setFilter(k as FilterKey)}
+        onSelectFilter={setFilter}
+        onOpenCreditMemo={() => setModalMode('credit')}
+        onOpenRecipes={onOpenRecipes}
       />
 
-      {/* Results Card */}
+      {/* Results Surface */}
       <section className="card">
         <div className="results-toolbar">
           <div className="toolbar-row">
-            <div className="search-wrap">
-              <Search size={15} />
-              <input
-                type="search"
-                className="input"
-                placeholder="Search SKU, item, barcode, warning..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search audit results"
-              />
+            <div className="toolbar-left">
+              <h2 className="section-heading">Audit Breakdown</h2>
+              <div className="search-wrap">
+                <Search size={15} />
+                <input
+                  type="search"
+                  className="input"
+                  placeholder="Search SKU, item, barcode..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  aria-label="Search audit results"
+                />
+              </div>
+              <div className="view-toggle" role="group" aria-label="Switch result layout">
+                <button
+                  type="button"
+                  className={`view-btn ${viewMode === 'table' ? 'active' : ''}`}
+                  onClick={() => setViewMode('table')}
+                  title="Table view"
+                  aria-label="Table view"
+                >
+                  <List size={15} />
+                </button>
+                <button
+                  type="button"
+                  className={`view-btn ${viewMode === 'cards' ? 'active' : ''}`}
+                  onClick={() => setViewMode('cards')}
+                  title="Cards view"
+                  aria-label="Cards view"
+                >
+                  <LayoutGrid size={15} />
+                </button>
+              </div>
             </div>
 
             <div className="export-actions">
@@ -326,7 +261,7 @@ export function ResultsView({
                 onClick={() => onBulkLockPrices(enrichedRows)}
               >
                 <Lock size={14} />
-                Bulk Lock Prices
+                Bulk Lock
               </button>
               <button
                 type="button"
@@ -343,7 +278,7 @@ export function ResultsView({
                 onClick={() => setModalMode('dispute')}
               >
                 <MessageSquare size={14} />
-                Dispute Message
+                Dispute
               </button>
               <button
                 type="button"
@@ -351,7 +286,7 @@ export function ResultsView({
                 onClick={() => setModalMode('customer')}
               >
                 <Mail size={14} />
-                Customer Notice
+                Notice
               </button>
               <button
                 type="button"
@@ -359,7 +294,7 @@ export function ResultsView({
                 onClick={onSaveSnapshot}
               >
                 <BookmarkPlus size={14} />
-                Save Snapshot
+                Save
               </button>
               <button
                 type="button"
@@ -375,7 +310,7 @@ export function ResultsView({
               </button>
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className="btn btn-dark btn-sm"
                 onClick={() => {
                   const csv = exportSafeCostOnlyCsv(result, enrichedRows);
                   triggerDownload(csv, `unitwatch-cost-only-${result.supplierName.toLowerCase().replace(/\W+/g, '-')}.csv`);
@@ -401,203 +336,323 @@ export function ResultsView({
                   onClick={() => setFilter(c.key)}
                 >
                   {c.label}
-                  <span style={{ opacity: 0.72 }}>{c.count}</span>
+                  <span style={{ opacity: 0.7 }}>{c.count}</span>
                 </button>
               ))}
           </div>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Item &amp; SKU</th>
-                <th>Status</th>
-                <th>Pack Change</th>
-                <th>Unit Cost (Prev → Curr)</th>
-                <th>Unit Δ</th>
-                <th>Margin / Impact</th>
-                <th>Decision</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRows.length === 0 ? (
+        {viewMode === 'table' ? (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <td colSpan={7}>
-                    <div className="empty-state">
-                      <p>No rows match your current filter or search.</p>
-                    </div>
-                  </td>
+                  <th>Item &amp; SKU</th>
+                  <th>Status</th>
+                  <th>Pack Change</th>
+                  <th>Unit Cost (Prev → Curr)</th>
+                  <th>Unit Δ</th>
+                  <th>Margin / Impact</th>
+                  <th>Decision</th>
                 </tr>
-              ) : (
-                filteredRows.map((r, idx) => (
-                  <tr
-                    key={r.id}
-                    className={`row-anim ${r.decision === 'ignored' ? 'row-ignored' : ''}`}
-                    style={{ animationDelay: `${Math.min(idx, 16) * 28}ms` }}
-                  >
-                    <td>
-                      <div className="item-name">{r.name}</div>
-                      <div className="item-sku">
-                        {r.sku}
-                        {r.barcodeCurr && ` · UPC ${r.barcodeCurr}`}
+              </thead>
+              <tbody>
+                {filteredRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={7}>
+                      <div className="empty-state">
+                        <p>No rows match your current filter or search.</p>
                       </div>
-                      {(r.flags.length > 0 || r.warnings.length > 0) && (
-                        <div className="tag-row">
-                          {r.warnings.map((w, i) => (
-                            <span key={`w-${i}`} className="mini-tag warn">
-                              <AlertTriangle size={10} style={{ verticalAlign: -1, marginRight: 3 }} />
-                              {w}
-                            </span>
-                          ))}
-                          {r.flags.map((f, i) => {
-                            const cls = f.includes('breached')
-                              ? 'danger'
-                              : f.includes('shrank') || f.includes('Big jump')
-                                ? 'orange'
-                                : f.includes('Mapped') || f.includes('grew')
-                                  ? 'teal'
-                                  : '';
-                            return (
-                              <span key={`f-${i}`} className={`mini-tag ${cls}`}>
-                                {f}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRows.map((r, idx) => (
+                    <tr
+                      key={r.id}
+                      className={`row-anim ${r.decision === 'ignored' ? 'row-ignored' : ''}`}
+                      style={{ animationDelay: `${Math.min(idx, 16) * 24}ms` }}
+                    >
+                      <td>
+                        <div className="item-name">{r.name}</div>
+                        <div className="item-sku">
+                          {r.sku}
+                          {r.barcodeCurr && ` · UPC ${r.barcodeCurr}`}
+                        </div>
+                        {(r.flags.length > 0 || r.warnings.length > 0) && (
+                          <div className="tag-row">
+                            {r.warnings.map((w, i) => (
+                              <span key={`w-${i}`} className="mini-tag warn">
+                                <AlertTriangle size={10} style={{ verticalAlign: -1, marginRight: 3 }} />
+                                {w}
                               </span>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </td>
+                            ))}
+                            {r.flags.map((f, i) => {
+                              const cls = f.includes('breached')
+                                ? 'danger'
+                                : f.includes('shrank') || f.includes('Big jump')
+                                  ? 'orange'
+                                  : f.includes('Mapped') || f.includes('grew')
+                                    ? 'teal'
+                                    : '';
+                              return (
+                                <span key={`f-${i}`} className={`mini-tag ${cls}`}>
+                                  {f}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </td>
 
-                    <td>
-                      <span className={`status-badge status-${r.status}`}>
-                        {STATUS_LABELS[r.status]}
-                      </span>
-                      {r.status === 'needs_review' && (
-                        <div style={{ display: 'flex', gap: 5, marginTop: 6 }}>
+                      <td>
+                        <span className={`status-badge status-${r.status}`}>
+                          {STATUS_LABELS[r.status]}
+                        </span>
+                        {r.status === 'needs_review' && (
+                          <div style={{ display: 'flex', gap: 5, marginTop: 6 }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ padding: '2px 7px', fontSize: '0.72rem' }}
+                              onClick={() => onConfirmFuzzy(r.id)}
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ padding: '2px 7px', fontSize: '0.72rem' }}
+                              onClick={() => onRejectFuzzy(r.id)}
+                            >
+                              Split
+                            </button>
+                          </div>
+                        )}
+                      </td>
+
+                      <td>
+                        {r.packPrevRaw && r.packCurrRaw ? (
+                          <div>
+                            <div className="price-sub">{r.packPrevRaw}</div>
+                            <div style={{ fontWeight: 600, fontSize: '0.82rem' }}>→ {r.packCurrRaw}</div>
+                          </div>
+                        ) : (
+                          <span className="price-sub">{r.packCurrRaw || r.packPrevRaw || '—'}</span>
+                        )}
+                      </td>
+
+                      <td className="price-cell">
+                        <div className="price-sub">
+                          {formatMoney(r.prevUnitCost, r.currency, 3)} →
+                        </div>
+                        <div className="price-main">
+                          {formatMoney(r.currUnitCost, r.currency, 3)}{' '}
+                          <span style={{ fontWeight: 400, color: 'var(--ink-muted)', fontSize: '0.72rem' }}>
+                            {r.unitLabel}
+                          </span>
+                        </div>
+                        <div className="price-sub">
+                          Pack: {formatMoney(r.prevPackCost, r.currency, 2)} → {formatMoney(r.currPackCost, r.currency, 2)}
+                        </div>
+                      </td>
+
+                      <td>{renderDelta(r)}</td>
+
+                      <td className="price-cell">
+                        {r.newMarginPct !== null ? (
+                          <>
+                            <div className="price-main">
+                              {r.newMarginPct}% GM
+                              {r.marginDropPts !== null && r.marginDropPts !== 0 && (
+                                <span
+                                  className={r.marginDropPts < 0 ? 'delta-up' : 'delta-down'}
+                                  style={{ fontSize: '0.75rem', marginLeft: 5 }}
+                                >
+                                  ({r.marginDropPts > 0 ? '+' : ''}
+                                  {r.marginDropPts} pts)
+                                </span>
+                              )}
+                            </div>
+                            {r.targetSellingPrice !== null && (
+                              <div className="price-sub">
+                                Keep GM: {formatMoney(r.targetSellingPrice, r.currency, 2)}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <span className="price-sub">No sell price</span>
+                        )}
+                        {r.monthlyImpact !== null && r.monthlyImpact !== 0 && (
+                          <div className="price-sub">
+                            {r.hasExplicitQty ? 'Mo: ' : '1x: '}
+                            {r.monthlyImpact > 0 ? '+' : ''}
+                            {formatMoney(r.monthlyImpact, r.currency, 2)}
+                          </div>
+                        )}
+                      </td>
+
+                      <td>
+                        <div className="decision-group" role="group" aria-label={`Decision for ${r.sku}`}>
                           <button
                             type="button"
-                            className="btn btn-sm"
-                            style={{ padding: '2px 7px', fontSize: '0.72rem' }}
-                            onClick={() => onConfirmFuzzy(r.id)}
+                            className={`icon-btn ${r.decision === 'approved' ? 'active-approve' : ''}`}
+                            title="Approve for cost-only export"
+                            aria-label={`Approve ${r.sku}`}
+                            onClick={() =>
+                              onDecision(r.id, r.decision === 'approved' ? 'pending' : 'approved')
+                            }
                           >
-                            Confirm
+                            <Check size={14} />
                           </button>
                           <button
                             type="button"
-                            className="btn btn-sm"
-                            style={{ padding: '2px 7px', fontSize: '0.72rem' }}
-                            onClick={() => onRejectFuzzy(r.id)}
+                            className={`icon-btn ${r.decision === 'flagged' ? 'active-flag' : ''}`}
+                            title="Flag for supplier dispute"
+                            aria-label={`Flag ${r.sku}`}
+                            onClick={() =>
+                              onDecision(r.id, r.decision === 'flagged' ? 'pending' : 'flagged')
+                            }
                           >
-                            Split
+                            <Flag size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className={`icon-btn ${r.decision === 'ignored' ? 'active-ignore' : ''}`}
+                            title="Ignore row"
+                            aria-label={`Ignore ${r.sku}`}
+                            onClick={() =>
+                              onDecision(r.id, r.decision === 'ignored' ? 'pending' : 'ignored')
+                            }
+                          >
+                            <EyeOff size={13} />
                           </button>
                         </div>
-                      )}
-                    </td>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          /* CoreFlow-style Clean Rounded Cards View */
+          <div className="audit-cards-grid">
+            {filteredRows.length === 0 ? (
+              <div className="empty-state" style={{ gridColumn: '1 / -1' }}>
+                <p>No rows match your current filter or search.</p>
+              </div>
+            ) : (
+              filteredRows.map((r, idx) => (
+                <article
+                  key={r.id}
+                  className={`alert-item-card row-anim ${r.decision === 'ignored' ? 'row-ignored' : ''}`}
+                  style={{ animationDelay: `${Math.min(idx, 12) * 24}ms` }}
+                >
+                  <div className="alert-card-top">
+                    <span className={`status-badge status-${r.status}`}>
+                      {STATUS_LABELS[r.status]}
+                    </span>
+                    <div className="decision-group">
+                      <button
+                        type="button"
+                        className={`icon-btn ${r.decision === 'approved' ? 'active-approve' : ''}`}
+                        aria-label={`Approve ${r.sku}`}
+                        onClick={() =>
+                          onDecision(r.id, r.decision === 'approved' ? 'pending' : 'approved')
+                        }
+                      >
+                        <Check size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`icon-btn ${r.decision === 'flagged' ? 'active-flag' : ''}`}
+                        aria-label={`Flag ${r.sku}`}
+                        onClick={() =>
+                          onDecision(r.id, r.decision === 'flagged' ? 'pending' : 'flagged')
+                        }
+                      >
+                        <Flag size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`icon-btn ${r.decision === 'ignored' ? 'active-ignore' : ''}`}
+                        aria-label={`Ignore ${r.sku}`}
+                        onClick={() =>
+                          onDecision(r.id, r.decision === 'ignored' ? 'pending' : 'ignored')
+                        }
+                      >
+                        <EyeOff size={12} />
+                      </button>
+                    </div>
+                  </div>
 
-                    <td>
-                      {r.packPrevRaw && r.packCurrRaw ? (
-                        <div>
-                          <div className="price-sub">{r.packPrevRaw}</div>
-                          <div style={{ fontWeight: 600, fontSize: '0.82rem' }}>→ {r.packCurrRaw}</div>
-                        </div>
-                      ) : (
-                        <span className="price-sub">{r.packCurrRaw || r.packPrevRaw || '—'}</span>
-                      )}
-                    </td>
+                  <h3 className="alert-card-title">{r.name}</h3>
+                  <div className="item-sku">
+                    {r.sku}
+                    {r.packPrevRaw && r.packCurrRaw ? ` · ${r.packPrevRaw} → ${r.packCurrRaw}` : ''}
+                  </div>
 
-                    <td className="price-cell">
-                      <div className="price-sub">
-                        {formatMoney(r.prevUnitCost, r.currency, 3)} →
-                      </div>
+                  {(r.flags.length > 0 || r.warnings.length > 0) && (
+                    <div className="tag-row">
+                      {r.warnings.map((w, i) => (
+                        <span key={`w-${i}`} className="mini-tag warn">
+                          <AlertTriangle size={10} style={{ verticalAlign: -1, marginRight: 3 }} />
+                          {w}
+                        </span>
+                      ))}
+                      {r.flags.slice(0, 2).map((f, i) => (
+                        <span key={`f-${i}`} className={`mini-tag ${f.includes('breached') ? 'danger' : f.includes('shrank') ? 'orange' : ''}`}>
+                          {f}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {r.status === 'needs_review' && (
+                    <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+                      <button type="button" className="btn btn-sm" onClick={() => onConfirmFuzzy(r.id)}>
+                        Confirm Match
+                      </button>
+                      <button type="button" className="btn btn-sm" onClick={() => onRejectFuzzy(r.id)}>
+                        Split
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="alert-card-foot">
+                    <div>
                       <div className="price-main">
                         {formatMoney(r.currUnitCost, r.currency, 3)}{' '}
-                        <span style={{ fontWeight: 400, color: 'var(--ink-muted)', fontSize: '0.72rem' }}>
+                        <span style={{ fontWeight: 400, fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
                           {r.unitLabel}
                         </span>
                       </div>
                       <div className="price-sub">
-                        Pack: {formatMoney(r.prevPackCost, r.currency, 2)} → {formatMoney(r.currPackCost, r.currency, 2)}
+                        was {formatMoney(r.prevUnitCost, r.currency, 3)}
                       </div>
-                    </td>
-
-                    <td>{renderDelta(r)}</td>
-
-                    <td className="price-cell">
-                      {r.newMarginPct !== null ? (
-                        <>
-                          <div className="price-main">
-                            {r.newMarginPct}% GM
-                            {r.marginDropPts !== null && r.marginDropPts !== 0 && (
-                              <span
-                                className={r.marginDropPts < 0 ? 'delta-up' : 'delta-down'}
-                                style={{ fontSize: '0.75rem', marginLeft: 5 }}
-                              >
-                                ({r.marginDropPts > 0 ? '+' : ''}
-                                {r.marginDropPts} pts)
-                              </span>
-                            )}
-                          </div>
-                          {r.targetSellingPrice !== null && (
-                            <div className="price-sub">
-                              Keep GM: {formatMoney(r.targetSellingPrice, r.currency, 2)}
-                            </div>
-                          )}
-                        </>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      {r.deltaUnitPct !== null ? (
+                        <div className={`price-main ${r.deltaUnitPct > 0 ? 'delta-up' : r.deltaUnitPct < 0 ? 'delta-down' : ''}`}>
+                          {r.deltaUnitPct > 0 ? '+' : ''}
+                          {r.deltaUnitPct}%
+                        </div>
                       ) : (
-                        <span className="price-sub">No sell price</span>
+                        <span className="price-sub">—</span>
                       )}
                       {r.monthlyImpact !== null && r.monthlyImpact !== 0 && (
                         <div className="price-sub">
-                          {r.hasExplicitQty ? 'Mo: ' : '1x: '}
                           {r.monthlyImpact > 0 ? '+' : ''}
-                          {formatMoney(r.monthlyImpact, r.currency, 2)}
+                          {formatMoney(r.monthlyImpact, r.currency, 0)}/mo
                         </div>
                       )}
-                    </td>
-
-                    <td>
-                      <div className="decision-group" role="group" aria-label={`Decision for ${r.sku}`}>
-                        <button
-                          type="button"
-                          className={`icon-btn ${r.decision === 'approved' ? 'active-approve' : ''}`}
-                          title="Approve for cost-only export"
-                          aria-label={`Approve ${r.sku}`}
-                          onClick={() =>
-                            onDecision(r.id, r.decision === 'approved' ? 'pending' : 'approved')
-                          }
-                        >
-                          <Check size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className={`icon-btn ${r.decision === 'flagged' ? 'active-flag' : ''}`}
-                          title="Flag for supplier dispute"
-                          aria-label={`Flag ${r.sku}`}
-                          onClick={() =>
-                            onDecision(r.id, r.decision === 'flagged' ? 'pending' : 'flagged')
-                          }
-                        >
-                          <Flag size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          className={`icon-btn ${r.decision === 'ignored' ? 'active-ignore' : ''}`}
-                          title="Ignore row"
-                          aria-label={`Ignore ${r.sku}`}
-                          onClick={() =>
-                            onDecision(r.id, r.decision === 'ignored' ? 'pending' : 'ignored')
-                          }
-                        >
-                          <EyeOff size={13} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+        )}
       </section>
 
       {/* Dispute / Customer Notice / Credit Memo Modal */}
@@ -652,7 +707,7 @@ export function ResultsView({
               )}
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-dark"
                 onClick={() =>
                   void copyText(
                     modalText,
