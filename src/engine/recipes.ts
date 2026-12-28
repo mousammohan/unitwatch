@@ -136,13 +136,17 @@ export function getFixOneThingInsight(
 
   if (worstRecipe && worstRecipe.monthlyProfitHit >= Math.max(worstHold?.monthlyImpact ?? 0, worstShrink?.monthlyImpact ?? 0) * 0.5) {
     const raise = Math.max(0, round(worstRecipe.suggestedMenuPrice - worstRecipe.menuPrice, 2));
+    const actionLine =
+      raise > 0.01
+        ? `Raising price by ${formatMoney(raise, result.currency, 2)} (to ${formatMoney(worstRecipe.suggestedMenuPrice, result.currency, 2)}) restores your ${worstRecipe.targetFoodCostPct}% target and protects ${formatMoney(worstRecipe.monthlyProfitHit, result.currency, 0)}/mo.`
+        : `Still inside your ${worstRecipe.targetFoodCostPct}% target, but margin eroded ${worstRecipe.fcDriftPts > 0 ? `+${worstRecipe.fcDriftPts}` : worstRecipe.fcDriftPts} pts — a ${formatMoney(Math.max(0.05, worstRecipe.deltaPerPlate), result.currency, 2)} bump (to ${formatMoney(worstRecipe.menuPrice + worstRecipe.deltaPerPlate, result.currency, 2)}) covers the cost hike and protects ${formatMoney(worstRecipe.monthlyProfitHit, result.currency, 0)}/mo.`;
     return {
       source: 'recipe',
       currency: result.currency,
       savingsMonthly: round(worstRecipe.monthlyProfitHit, 2),
       savingsAnnual: round(worstRecipe.annualProfitHit, 2),
       headline: `Fix 1 menu item: ${worstRecipe.name}`,
-      detail: `${worstRecipe.topDriverName || worstRecipe.topDriverSku} pushed plate cost ${formatMoney(worstRecipe.oldPlateCost, result.currency, 2)} → ${formatMoney(worstRecipe.newPlateCost, result.currency, 2)} (${worstRecipe.oldFoodCostPct}% → ${worstRecipe.newFoodCostPct}% food cost). Raising price by ${formatMoney(raise, result.currency, 2)} (to ${formatMoney(worstRecipe.suggestedMenuPrice, result.currency, 2)}) protects ${formatMoney(worstRecipe.monthlyProfitHit, result.currency, 0)}/mo.`,
+      detail: `${worstRecipe.topDriverName || worstRecipe.topDriverSku} pushed plate cost ${formatMoney(worstRecipe.oldPlateCost, result.currency, 2)} → ${formatMoney(worstRecipe.newPlateCost, result.currency, 2)} (${worstRecipe.oldFoodCostPct}% → ${worstRecipe.newFoodCostPct}% food cost). ${actionLine}`,
     };
   }
 
