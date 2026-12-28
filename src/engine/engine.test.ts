@@ -210,3 +210,46 @@ describe('tax basis & FX normalization', () => {
     expect(res.rows[0].flags.some((f) => f.includes('FX EUR→USD'))).toBe(true);
   });
 });
+
+describe('Big 3 switch wedge: Recipe Ripple, Fix-1-Thing, Credit Claim, Competitor CSV', () => {
+  it('auto-maps MarketMan / MarginEdge / xtraCHEF / Shopify CSV column headers', () => {
+    const headers = ['Vendor Item #', 'GTIN', 'Product Description', 'Pack/Size', 'Case Price', 'Menu Price'];
+    const map = autoMapColumns(headers);
+    expect(map.sku).toBe(0);
+    expect(map.barcode).toBe(1);
+    expect(map.name).toBe(2);
+    expect(map.pack).toBe(3);
+    expect(map.cost).toBe(4);
+    expect(map.sellingPrice).toBe(5);
+  });
+
+  it('computes recipe margin ripple, Fix 1 Thing insight, and Credit Claim Pack', async () => {
+    const { buildCreditClaimPack, computeRecipeImpacts, getFixOneThingInsight } = await import('./recipes');
+    const { SYNTHETIC_RECIPES } = await import('./samples');
+    const prevSheet = parseSheet(SYNTHETIC_PREV_CSV, 'old.csv');
+    const currSheet = parseSheet(SYNTHETIC_CURR_CSV, 'new.csv');
+    const audit = runAudit(
+      { label: 'P', sheet: prevSheet, mapping: autoMapColumns(prevSheet.headers), locale: 'auto', currency: 'USD', taxBasis: 'excl', taxRate: 0 },
+      { label: 'C', sheet: currSheet, mapping: autoMapColumns(currSheet.headers), locale: 'auto', currency: 'USD', taxBasis: 'excl', taxRate: 0 },
+      SYNTHETIC_SKU_MAP,
+      SYNTHETIC_PRICE_HOLDS,
+      { alertThresholdPct: 2, bigJumpPct: 25, defaultCurrency: 'USD', fxRatePrevToCurr: 1, supplierName: 'Synthetic Foods Co', includeDecreasesInNet: true, confirmedFuzzyIds: [], rejectedFuzzyIds: [] }
+    );
+
+    const impacts = computeRecipeImpacts(audit, SYNTHETIC_RECIPES);
+    expect(impacts.length).toBe(3);
+    const sourdough = impacts.find((r) => r.name.includes('Sourdough'));
+    expect(sourdough?.deltaPerPlate).toBeGreaterThan(0);
+    expect(sourdough?.topDriverSku).toBe('FLR-25');
+
+    const insight = getFixOneThingInsight(audit, impacts);
+    expect(insight).not.toBeNull();
+    expect(insight?.savingsMonthly).toBeGreaterThan(0);
+
+    const claim = buildCreditClaimPack(audit);
+    expect(claim.claimRef).toMatch(/^UW-CM-\d{8}$/);
+    expect(claim.totalClaim).toBeGreaterThan(0);
+    expect(claim.memoText).toContain('SUG-10');
+    expect(claim.memoText).toContain('FLR-25');
+  });
+});

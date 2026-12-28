@@ -1,5 +1,6 @@
 import type {
   PriceHoldEntry,
+  RecipeEntry,
   SavedSnapshot,
   SkuMappingEntry,
   WorkspaceBackup,
@@ -9,6 +10,7 @@ const KEYS = {
   skuMap: 'unitwatch:skuMap:v1',
   priceHolds: 'unitwatch:priceHolds:v1',
   snapshots: 'unitwatch:snapshots:v1',
+  recipes: 'unitwatch:recipes:v1',
 };
 
 function readJson<T>(key: string, fallback: T): T {
@@ -57,10 +59,20 @@ export function saveSnapshots(items: SavedSnapshot[]): boolean {
   return writeJson(KEYS.snapshots, items.slice(0, 50));
 }
 
+export function loadRecipes(): RecipeEntry[] {
+  const data = readJson<unknown>(KEYS.recipes, []);
+  return Array.isArray(data) ? (data as RecipeEntry[]) : [];
+}
+
+export function saveRecipes(items: RecipeEntry[]): boolean {
+  return writeJson(KEYS.recipes, items);
+}
+
 export function createWorkspaceBackup(
   skuMap: SkuMappingEntry[],
   priceHolds: PriceHoldEntry[],
-  snapshots: SavedSnapshot[]
+  snapshots: SavedSnapshot[],
+  recipes: RecipeEntry[] = []
 ): WorkspaceBackup {
   return {
     schemaVersion: 1,
@@ -68,6 +80,7 @@ export function createWorkspaceBackup(
     skuMap,
     priceHolds,
     snapshots,
+    recipes,
   };
 }
 
@@ -82,5 +95,6 @@ export function parseWorkspaceBackup(raw: string): WorkspaceBackup {
     skuMap: Array.isArray(parsed.skuMap) ? parsed.skuMap : [],
     priceHolds: Array.isArray(parsed.priceHolds) ? parsed.priceHolds : [],
     snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : [],
+    recipes: Array.isArray(parsed.recipes) ? parsed.recipes : [],
   };
 }

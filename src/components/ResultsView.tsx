@@ -6,11 +6,15 @@ import {
   Copy,
   Download,
   EyeOff,
+  FileText,
   Flag,
+  Lock,
   Mail,
   MessageSquare,
+  Printer,
   Search,
   ShieldCheck,
+  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -21,16 +25,30 @@ import {
   formatMoney,
   triggerDownload,
 } from '../engine/export';
-import type { AuditResult, AuditRow, AuditStatus, ReviewDecision } from '../engine/types';
+import {
+  buildCreditClaimPack,
+  computeRecipeImpacts,
+  getFixOneThingInsight,
+} from '../engine/recipes';
+import type {
+  AuditResult,
+  AuditRow,
+  AuditStatus,
+  RecipeEntry,
+  ReviewDecision,
+} from '../engine/types';
 import { useCountUp } from '../hooks/useCountUp';
 import { AuditVisualBreakdown } from './AuditVisuals';
 
 interface ResultsViewProps {
   result: AuditResult;
+  recipes: RecipeEntry[];
   decisions: Record<string, ReviewDecision>;
   onDecision: (rowId: string, decision: ReviewDecision) => void;
   onConfirmFuzzy: (fuzzyId: string) => void;
   onRejectFuzzy: (fuzzyId: string) => void;
+  onBulkLockPrices: (rows: AuditRow[]) => void;
+  onOpenRecipes: () => void;
   onSaveSnapshot: () => void;
   onToast: (msg: string) => void;
 }
@@ -63,16 +81,19 @@ const STATUS_LABELS: Record<AuditStatus, string> = {
 
 export function ResultsView({
   result,
+  recipes,
   decisions,
   onDecision,
   onConfirmFuzzy,
   onRejectFuzzy,
+  onBulkLockPrices,
+  onOpenRecipes,
   onSaveSnapshot,
   onToast,
 }: ResultsViewProps) {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [query, setQuery] = useState('');
-  const [modalMode, setModalMode] = useState<'dispute' | 'customer' | null>(null);
+  const [modalMode, setModalMode] = useState<'dispute' | 'customer' | 'credit' | null>(null);
 
   const enrichedRows = useMemo(
     () => result.rows.map((r) => ({ ...r, decision: decisions[r.id] ?? r.decision })),
@@ -119,12 +140,29 @@ export function ResultsView({
   const alertsTotal =
     summary.holdViolated + summary.shrinkflation + summary.increased + summary.needsReview + summary.dataWarnings + summary.incompatible;
 
+  const recipeImpacts = useMemo(
+    () => computeRecipeImpacts(result, recipes),
+    [result, recipes]
+  );
+
+  const insight = useMemo(
+    () => getFixOneThingInsight(result, recipeImpacts),
+    [result, recipeImpacts]
+  );
+
+  const claimPack = useMemo(
+    () => buildCreditClaimPack(result, decisions),
+    [result, decisions]
+  );
+
   const modalText =
     modalMode === 'dispute'
       ? buildSupplierDisputeMessage(result, enrichedRows)
       : modalMode === 'customer'
         ? buildCustomerPriceNotice(result, enrichedRows)
-        : '';
+        : modalMode === 'credit'
+          ? claimPack.memoText
+          : '';
 
   const copyText = async (text: string, label: string) => {
     try {
@@ -178,6 +216,36 @@ export function ResultsView({
 
   return (
     <div id="audit-results">
+      {insight && (
+        <section className="insight-card" aria-label="Top profit fix recommendation">
+          <div className="insight-left">
+            <div className="insight-kicker">
+              <Sparkles size={13} />
+              Zero-AI Action Insight · Fix 1 Thing First
+            </div>
+            <div className="insight-title">{insight.headline}</div>
+            <div className="insight-detail">{insight.detail}</div>
+          </div>
+          <div className="insight-right">
+            <div className="insight-stat">
+              <div className="insight-money mono">
+                {formatMoney(insight.savingsMonthly, insight.currency, 0)}/mo
+              </div>
+              <div className="insight-sub mono">
+                {formatMoney(insight.savingsAnnual, insight.currency, 0)}/yr impact
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm insight-btn"
+              onClick={insight.source === 'recipe' ? onOpenRecipes : () => setModalMode('credit')}
+            >
+              {insight.source === 'recipe' ? 'View Menu Ripple' : 'Open Credit Memo'}
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* KPI Summary Strip */}
       <div className="kpi-strip">
         <button type="button" className="kpi-box danger" onClick={() => setFilter('hold_violated')}>
@@ -251,6 +319,24 @@ export function ResultsView({
             </div>
 
             <div className="export-actions">
+              <button
+                type="button"
+                className="btn btn-sm"
+                title="Create 90-day price holds for all valid rows in one click"
+                onClick={() => onBulkLockPrices(enrichedRows)}
+              >
+                <Lock size={14} />
+                Bulk Lock Prices
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setModalMode('credit')}
+              >
+                <FileText size={14} />
+                Credit Memo
+                {claimPack.totalClaim > 0 ? ` (${formatMoney(claimPack.totalClaim, result.currency, 0)})` : ''}
+              </button>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -514,21 +600,29 @@ export function ResultsView({
         </div>
       </section>
 
-      {/* Dispute / Customer Notice Modal */}
+      {/* Dispute / Customer Notice / Credit Memo Modal */}
       {modalMode && (
         <div
           className="modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label={modalMode === 'dispute' ? 'Supplier dispute message' : 'Customer price notice'}
+          aria-label={
+            modalMode === 'credit'
+              ? 'Vendor credit claim memo'
+              : modalMode === 'dispute'
+                ? 'Supplier dispute message'
+                : 'Customer price notice'
+          }
           onClick={() => setModalMode(null)}
         >
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2>
-                {modalMode === 'dispute'
-                  ? 'Copy-Ready Supplier Dispute Message'
-                  : 'Copy-Ready Customer Price Notice'}
+                {modalMode === 'credit'
+                  ? `Vendor Credit Claim Memo (${claimPack.claimRef})`
+                  : modalMode === 'dispute'
+                    ? 'Copy-Ready Supplier Dispute Message'
+                    : 'Copy-Ready Customer Price Notice'}
               </h2>
               <button
                 type="button"
@@ -546,13 +640,27 @@ export function ResultsView({
               <button type="button" className="btn" onClick={() => setModalMode(null)}>
                 Close
               </button>
+              {modalMode === 'credit' && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => window.print()}
+                >
+                  <Printer size={14} />
+                  Print / Save PDF
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-primary"
                 onClick={() =>
                   void copyText(
                     modalText,
-                    modalMode === 'dispute' ? 'Dispute message' : 'Customer notice'
+                    modalMode === 'credit'
+                      ? 'Credit memo'
+                      : modalMode === 'dispute'
+                        ? 'Dispute message'
+                        : 'Customer notice'
                   )
                 }
               >

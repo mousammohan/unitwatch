@@ -212,22 +212,22 @@ export function autoMapColumns(headers: string[]): ColumnMapping {
   const used: number[] = [];
 
   const sku = findHeader(headers, [
-    /^(vendor\s*)?(sku|item\s*code|product\s*code|code|part\s*no|part\s*#)$/,
-    /\b(sku|item\s*code|supplier\s*code|vendor\s*code|product\s*code|ref|article)\b/,
+    /^(vendor\s*)?(sku|item\s*code|product\s*code|item\s*#|item\s*no|code|part\s*no|part\s*#)$/,
+    /\b(sku|item\s*code|supplier\s*code|vendor\s*(?:item|code|sku)|product\s*code|variant\s*sku|item\s*number|item\s*#|ref|article)\b/,
     /\bcode\b/,
   ]);
   if (sku !== -1) used.push(sku);
 
   const barcode = findHeader(
     headers,
-    [/\b(barcode|upc|ean|gtin|isbn)\b/],
+    [/\b(barcode|upc|ean|gtin|isbn|variant\s*barcode)\b/],
     used
   );
   if (barcode !== -1) used.push(barcode);
 
   const sellingPrice = findHeader(
     headers,
-    [/\b(sell(?:ing)?\s*price|retail(?:\s*price)?|rrp|msrp|menu\s*price|list\s*price\s*retail)\b/],
+    [/\b(sell(?:ing)?\s*price|retail(?:\s*price)?|rrp|msrp|menu\s*price|variant\s*price|list\s*price\s*retail)\b/],
     used
   );
   if (sellingPrice !== -1) used.push(sellingPrice);
@@ -235,7 +235,7 @@ export function autoMapColumns(headers: string[]): ColumnMapping {
   const cost = findHeader(
     headers,
     [
-      /\b(unit\s*cost|pack\s*cost|wholesale\s*(?:price|cost)|trade\s*price|net\s*price|cost\s*price|purchase\s*price)\b/,
+      /\b(unit\s*cost|pack\s*cost|case\s*price|last\s*(?:cost|price)|avg\.?\s*cost|wholesale\s*(?:price|cost)|trade\s*price|net\s*price|cost\s*price|purchase\s*price|unit\s*price|cost\s*per\s*item)\b/,
       /\b(cost|price|rate)\b/,
     ],
     used
@@ -244,14 +244,14 @@ export function autoMapColumns(headers: string[]): ColumnMapping {
 
   const pack = findHeader(
     headers,
-    [/\b(pack\s*size|pack|size|uom|unit\s*of\s*measure|case\s*size|format|packaging)\b/, /\bunit\b/],
+    [/\b(pack\s*\/?\s*size|pack\s*size|pack|size|uom|unit\s*of\s*measure|purchase\s*unit|case\s*size|format|packaging|reporting\s*unit)\b/, /\bunit\b/],
     used
   );
   if (pack !== -1) used.push(pack);
 
   const name = findHeader(
     headers,
-    [/\b(item\s*name|product\s*name|description|desc|title|item|product|name)\b/],
+    [/\b(item\s*name|product\s*name|product\s*description|item\s*description|description|desc|title|item|product|name)\b/],
     used
   );
   if (name !== -1) used.push(name);

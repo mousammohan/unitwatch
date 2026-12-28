@@ -41,9 +41,19 @@ Small restaurants, cafes, bakeries, coffee roasters, caterers, and distributors 
 | **Barcode zero & `1.23E+11` guard** | **Yes** | Separate tool | No | No |
 | **Free Cost-Only CSV + Dispute email** | **Yes (formula-safe)** | Partial | Paid export | No |
 
-Full verified comparison: [`docs/COMPETITOR_COMPARISON.md`](docs/COMPETITOR_COMPARISON.md)
+Full verified comparisons:
+- [`docs/COMPETITOR_BIG3_REVIEW.md`](docs/COMPETITOR_BIG3_REVIEW.md) — **MarketMan ($249–$449/mo) vs xtraCHEF (Toast/US-only) vs MarginEdge ($350/mo)**
+- [`docs/COMPETITOR_COMPARISON.md`](docs/COMPETITOR_COMPARISON.md) — **CostRift & Orilami**
 
-## Features (Local-First MVP)
+## Switch-From-Them Wedge Features (Free Forever)
+
+- **Menu & Recipe Margin Ripple** — link your top 5–20 hero dishes (no weeks of setup!) and see exact old → new plate cost, food-cost % drift, monthly profit hit, and suggested menu price tweak.
+- **Zero-AI "Fix 1 Thing" Action Insight** — deterministic counter-punch to MarginEdge's $350/mo *Ask Tom*, ranking the single highest-dollar fix on every audit.
+- **1-Click Bulk Price Lock** — locks every valid SKU for 90 days in one click (directly solving MarginEdge's #1 verified review complaint about one-by-one alerts).
+- **Vendor Credit Claim Memo (`UW-CM-YYYYMMDD`)** — auto-calculates overcharges from breached price holds & shrinkflation, ready to copy or **Print / Save PDF**.
+- **Competitor CSV Header Auto-Map** — recognizes MarketMan, MarginEdge, xtraCHEF, Toast, Square, and Shopify exports in 30 seconds.
+
+## Core Features (Local-First MVP)
 
 - **Dual CSV / TSV / Excel-Paste Comparator** — auto-detects comma, tab, or semicolon (`;`), skips banner/logo header rows and `Total` footer rows, supports US (`1,234.50`) and EU (`1.234,50`) money formats.
 - **Interactive Visual Breakdown** — animated SVG donut + proportional stacked bar chart (click any segment to filter) + smooth count-up KPI cards.

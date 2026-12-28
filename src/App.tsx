@@ -10,9 +10,11 @@ import {
   Play,
   ShieldCheck,
   Tag,
+  Utensils,
 } from 'lucide-react';
 import { FileInputCard } from './components/FileInputCard';
 import { HistoryTab } from './components/HistoryTab';
+import { MenuRippleTab } from './components/MenuRippleTab';
 import { PriceHoldsTab } from './components/PriceHoldsTab';
 import { ResultsView } from './components/ResultsView';
 import { ShrinkflationShowcase } from './components/ShrinkflationShowcase';
@@ -26,26 +28,31 @@ import {
   SYNTHETIC_CURR_CSV,
   SYNTHETIC_PREV_CSV,
   SYNTHETIC_PRICE_HOLDS,
+  SYNTHETIC_RECIPES,
   SYNTHETIC_SKU_MAP,
 } from './engine/samples';
 import {
   loadPriceHolds,
+  loadRecipes,
   loadSkuMap,
   loadSnapshots,
   savePriceHolds,
+  saveRecipes,
   saveSkuMap,
   saveSnapshots,
 } from './engine/storage';
 import type {
   AuditResult,
+  AuditRow,
   FileConfig,
   PriceHoldEntry,
+  RecipeEntry,
   ReviewDecision,
   SavedSnapshot,
   SkuMappingEntry,
 } from './engine/types';
 
-type TabKey = 'audit' | 'skumap' | 'holds' | 'history' | 'tester';
+type TabKey = 'audit' | 'menu' | 'skumap' | 'holds' | 'history' | 'tester';
 
 const EMPTY_MAPPING = {
   sku: -1,
@@ -77,6 +84,7 @@ export function App() {
   const [skuMap, setSkuMap] = useState<SkuMappingEntry[]>(() => loadSkuMap());
   const [priceHolds, setPriceHolds] = useState<PriceHoldEntry[]>(() => loadPriceHolds());
   const [snapshots, setSnapshots] = useState<SavedSnapshot[]>(() => loadSnapshots());
+  const [recipes, setRecipes] = useState<RecipeEntry[]>(() => loadRecipes());
 
   // Audit inputs (strictly empty on first load — zero fake pre-filled data!)
   const [prevRaw, setPrevRaw] = useState('');
@@ -110,6 +118,10 @@ export function App() {
   useEffect(() => {
     saveSnapshots(snapshots);
   }, [snapshots]);
+
+  useEffect(() => {
+    saveRecipes(recipes);
+  }, [recipes]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -204,6 +216,10 @@ export function App() {
     for (const h of SYNTHETIC_PRICE_HOLDS) {
       if (!nextHolds.some((x) => x.sku === h.sku)) nextHolds.push(h);
     }
+    const nextRecipes = [...recipes];
+    for (const rec of SYNTHETIC_RECIPES) {
+      if (!nextRecipes.some((x) => x.name === rec.name)) nextRecipes.push(rec);
+    }
 
     setPrevRaw(SYNTHETIC_PREV_CSV);
     setCurrRaw(SYNTHETIC_CURR_CSV);
@@ -211,6 +227,7 @@ export function App() {
     setCurrConfig(nextCurr);
     setSkuMap(nextMap);
     setPriceHolds(nextHolds);
+    setRecipes(nextRecipes);
     setSupplierName('Synthetic Foods Co');
     setConfirmedFuzzyIds([]);
     setRejectedFuzzyIds([]);
@@ -226,7 +243,50 @@ export function App() {
       rejected: [],
       supplier: 'Synthetic Foods Co',
     });
-    showToast('Loaded synthetic test sheets — zero real vendor data used');
+    showToast('Loaded synthetic test sheets + 3 sample dishes');
+  };
+
+  const handleBulkLockPrices = (rows: AuditRow[]) => {
+    const validUntilDate = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const existing = new Set(priceHolds.map((h) => h.sku.trim().toUpperCase()));
+    const added: PriceHoldEntry[] = [];
+
+    for (const r of rows) {
+      const skuKey = (r.internalSku || r.sku).trim();
+      if (
+        !skuKey ||
+        existing.has(skuKey.toUpperCase()) ||
+        r.currPackCost === null ||
+        r.currPackCost <= 0 ||
+        r.status === 'removed' ||
+        r.status === 'needs_review' ||
+        r.status === 'incompatible' ||
+        r.decision === 'ignored'
+      ) {
+        continue;
+      }
+      existing.add(skuKey.toUpperCase());
+      added.push({
+        id: `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        supplier: result?.supplierName || 'Supplier',
+        sku: skuKey,
+        agreedMaxPrice: r.currPackCost,
+        currency: r.currency,
+        unit: 'pack',
+        validUntil: validUntilDate,
+        notes: 'Bulk locked from audit (90 days)',
+      });
+    }
+
+    if (added.length === 0) {
+      showToast('All eligible SKUs already have price holds');
+      return;
+    }
+    const nextHolds = [...added, ...priceHolds];
+    setPriceHolds(nextHolds);
+    showToast(`Bulk-locked ${added.length} SKUs for 90 days (Price Holds tab)`);
   };
 
   const handleConfirmFuzzy = (id: string) => {
@@ -281,6 +341,7 @@ export function App() {
     setSkuMap([]);
     setPriceHolds([]);
     setSnapshots([]);
+    setRecipes([]);
     setResult(null);
     setPrevRaw('');
     setCurrRaw('');
@@ -323,6 +384,15 @@ export function App() {
           >
             <GitCompare size={15} />
             Audit
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${tab === 'menu' ? 'active' : ''}`}
+            onClick={() => setTab('menu')}
+          >
+            <Utensils size={15} />
+            Menu Ripple
+            <span className="nav-count">{recipes.length}</span>
           </button>
           <button
             type="button"
@@ -537,12 +607,15 @@ export function App() {
             {result ? (
               <ResultsView
                 result={result}
+                recipes={recipes}
                 decisions={decisions}
                 onDecision={(rowId, d) =>
                   setDecisions((prev) => ({ ...prev, [rowId]: d }))
                 }
                 onConfirmFuzzy={handleConfirmFuzzy}
                 onRejectFuzzy={handleRejectFuzzy}
+                onBulkLockPrices={handleBulkLockPrices}
+                onOpenRecipes={() => setTab('menu')}
                 onSaveSnapshot={handleSaveSnapshot}
                 onToast={showToast}
               />
@@ -566,6 +639,26 @@ export function App() {
                 </div>
               </section>
             )}
+          </>
+        )}
+
+        {tab === 'menu' && (
+          <>
+            <div className="page-intro">
+              <div>
+                <h1>Menu &amp; Recipe Margin Ripple</h1>
+                <p>
+                  Link your top 5–20 dishes to supplier SKUs. Every audit instantly updates plate costs, food-cost %, monthly profit hit, and the exact menu price tweak to stay profitable.
+                </p>
+              </div>
+            </div>
+            <MenuRippleTab
+              recipes={recipes}
+              auditResult={result}
+              onChange={setRecipes}
+              onLoadSyntheticDemo={handleLoadSyntheticDemo}
+              onToast={showToast}
+            />
           </>
         )}
 
@@ -603,7 +696,7 @@ export function App() {
               <div>
                 <h1>Saved History &amp; Backup</h1>
                 <p>
-                  Snapshots, SKU maps, and price holds live strictly in your browser. Export a JSON backup anytime or clear everything in one click.
+                  Snapshots, recipes, SKU maps, and price holds live strictly in your browser. Export a JSON backup anytime or clear everything in one click.
                 </p>
               </div>
             </div>
@@ -611,6 +704,7 @@ export function App() {
               snapshots={snapshots}
               skuMap={skuMap}
               priceHolds={priceHolds}
+              recipes={recipes}
               onDeleteSnapshot={(id) =>
                 setSnapshots((prev) => prev.filter((s) => s.id !== id))
               }
@@ -618,6 +712,7 @@ export function App() {
                 setSkuMap(data.skuMap);
                 setPriceHolds(data.priceHolds);
                 setSnapshots(data.snapshots);
+                setRecipes(data.recipes);
               }}
               onClearAll={handleClearAllLocal}
               onToast={showToast}

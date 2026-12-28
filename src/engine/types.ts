@@ -197,12 +197,82 @@ export interface SavedSnapshot {
   }>;
 }
 
+export interface RecipeIngredient {
+  sku: string;
+  qty: number; // quantity used per 1 dish / serving
+  unit: CanonicalUnit | 'pack';
+}
+
+export interface RecipeEntry {
+  id: string;
+  name: string;
+  menuPrice: number;
+  targetFoodCostPct: number; // e.g. 28 means 28%
+  monthlySold: number;
+  ingredients: RecipeIngredient[];
+}
+
+export interface RecipeImpactRow {
+  recipeId: string;
+  name: string;
+  menuPrice: number;
+  targetFoodCostPct: number;
+  monthlySold: number;
+  oldPlateCost: number;
+  newPlateCost: number;
+  deltaPerPlate: number;
+  oldFoodCostPct: number;
+  newFoodCostPct: number;
+  fcDriftPts: number;
+  monthlyProfitHit: number;
+  annualProfitHit: number;
+  suggestedMenuPrice: number;
+  matchedCount: number;
+  totalIngredients: number;
+  missingSkus: string[];
+  topDriverSku: string;
+  topDriverName: string;
+  topDriverDelta: number;
+  currency: CurrencyCode;
+}
+
+export interface CreditClaimLine {
+  sku: string;
+  name: string;
+  reason: 'price_hold' | 'shrinkflation' | 'flagged';
+  expectedLabel: string;
+  billedLabel: string;
+  qty: number;
+  creditAmount: number;
+  currency: CurrencyCode;
+}
+
+export interface CreditClaimPack {
+  claimRef: string;
+  createdDate: string;
+  supplierName: string;
+  currency: CurrencyCode;
+  totalClaim: number;
+  lines: CreditClaimLine[];
+  memoText: string;
+}
+
+export interface FixOneThingInsight {
+  headline: string;
+  detail: string;
+  savingsMonthly: number;
+  savingsAnnual: number;
+  currency: CurrencyCode;
+  source: 'recipe' | 'hold' | 'shrinkflation' | 'increase';
+}
+
 export interface WorkspaceBackup {
   schemaVersion: 1;
   exportedAt: string;
   skuMap: SkuMappingEntry[];
   priceHolds: PriceHoldEntry[];
   snapshots: SavedSnapshot[];
+  recipes?: RecipeEntry[];
 }
 
 export const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {

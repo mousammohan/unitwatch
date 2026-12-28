@@ -1,4 +1,4 @@
-import type { PriceHoldEntry, SkuMappingEntry } from './types';
+import type { PriceHoldEntry, RecipeEntry, SkuMappingEntry } from './types';
 
 export const BLANK_CSV_TEMPLATE = [
   'SKU,Barcode,Item Name,Pack Size,Cost,Currency,Selling Price,Monthly Qty',
@@ -76,5 +76,42 @@ export const SYNTHETIC_PRICE_HOLDS: PriceHoldEntry[] = [
     unit: 'pack',
     validUntil: '2027-01-15',
     notes: 'Expiring soon — renegotiate next week',
+  },
+];
+
+export const SYNTHETIC_RECIPES: RecipeEntry[] = [
+  {
+    id: 'syn-rec-1',
+    name: 'House Oat Latte (12oz)',
+    menuPrice: 5.5,
+    targetFoodCostPct: 22,
+    monthlySold: 1200,
+    ingredients: [
+      { sku: 'COF-10', qty: 0.02, unit: 'kg' },
+      { sku: 'MLK-06', qty: 0.24, unit: 'L' },
+      { sku: 'CUP-500', qty: 1, unit: 'ea' },
+    ],
+  },
+  {
+    id: 'syn-rec-2',
+    name: 'Artisan Sourdough Loaf',
+    menuPrice: 8.5,
+    targetFoodCostPct: 20,
+    monthlySold: 600,
+    ingredients: [
+      { sku: 'FLR-25', qty: 0.55, unit: 'kg' },
+      { sku: 'SUG-10', qty: 0.02, unit: 'kg' },
+    ],
+  },
+  {
+    id: 'syn-rec-3',
+    name: 'Olive Oil Focaccia Slab',
+    menuPrice: 12.0,
+    targetFoodCostPct: 24,
+    monthlySold: 320,
+    ingredients: [
+      { sku: 'FLR-25', qty: 0.45, unit: 'kg' },
+      { sku: 'OLV-12', qty: 0.15, unit: 'ea' },
+    ],
   },
 ];

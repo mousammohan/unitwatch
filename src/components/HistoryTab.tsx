@@ -2,17 +2,19 @@ import { useRef, useState } from 'react';
 import { Download, Trash2, Upload } from 'lucide-react';
 import { formatMoney, triggerDownload } from '../engine/export';
 import { createWorkspaceBackup, parseWorkspaceBackup } from '../engine/storage';
-import type { PriceHoldEntry, SavedSnapshot, SkuMappingEntry } from '../engine/types';
+import type { PriceHoldEntry, RecipeEntry, SavedSnapshot, SkuMappingEntry } from '../engine/types';
 
 interface HistoryTabProps {
   snapshots: SavedSnapshot[];
   skuMap: SkuMappingEntry[];
   priceHolds: PriceHoldEntry[];
+  recipes: RecipeEntry[];
   onDeleteSnapshot: (id: string) => void;
   onImportBackup: (data: {
     skuMap: SkuMappingEntry[];
     priceHolds: PriceHoldEntry[];
     snapshots: SavedSnapshot[];
+    recipes: RecipeEntry[];
   }) => void;
   onClearAll: () => void;
   onToast: (msg: string) => void;
@@ -22,6 +24,7 @@ export function HistoryTab({
   snapshots,
   skuMap,
   priceHolds,
+  recipes,
   onDeleteSnapshot,
   onImportBackup,
   onClearAll,
@@ -32,7 +35,7 @@ export function HistoryTab({
   const [confirmClear, setConfirmClear] = useState(false);
 
   const exportBackup = () => {
-    const backup = createWorkspaceBackup(skuMap, priceHolds, snapshots);
+    const backup = createWorkspaceBackup(skuMap, priceHolds, snapshots, recipes);
     triggerDownload(
       JSON.stringify(backup, null, 2),
       `unitwatch-backup-${new Date().toISOString().slice(0, 10)}.json`,
@@ -49,9 +52,10 @@ export function HistoryTab({
         skuMap: parsed.skuMap,
         priceHolds: parsed.priceHolds,
         snapshots: parsed.snapshots,
+        recipes: parsed.recipes ?? [],
       });
       onToast(
-        `Restored ${parsed.skuMap.length} SKU maps, ${parsed.priceHolds.length} holds, ${parsed.snapshots.length} snapshots`
+        `Restored ${parsed.skuMap.length} maps, ${parsed.priceHolds.length} holds, ${(parsed.recipes ?? []).length} recipes, ${parsed.snapshots.length} snapshots`
       );
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Invalid backup JSON file');
@@ -68,8 +72,9 @@ export function HistoryTab({
         <div className="card-body" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
             Currently saved locally: <strong>{skuMap.length}</strong> SKU maps ·{' '}
-            <strong>{priceHolds.length}</strong> price holds ·{' '}
-            <strong>{snapshots.length}</strong> audit snapshots.
+            <strong>{priceHolds.length}</strong> holds ·{' '}
+            <strong>{recipes.length}</strong> recipes ·{' '}
+            <strong>{snapshots.length}</strong> snapshots.
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <input
