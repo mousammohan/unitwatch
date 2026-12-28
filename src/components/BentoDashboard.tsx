@@ -122,7 +122,7 @@ export function BentoDashboard({
         label: `${(peakPt.row.deltaUnitPct ?? 0) > 0 ? '+' : ''}${peakPt.row.deltaUnitPct}%`,
         sub: peakPt.row.sku,
       },
-      labels: items.slice(0, 6).map((r) => r.sku.slice(0, 7)),
+      labels: items.slice(0, 6).map((r) => r.sku.replace(/-NEW$/i, '').slice(0, 7).replace(/[-_\s]+$/, '')),
       points: pts,
     };
   }, [result.rows]);
