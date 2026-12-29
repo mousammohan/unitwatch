@@ -173,12 +173,27 @@ export function ResultsView({
     if (r.deltaUnitPct === null) return <span className="price-sub">—</span>;
     const sign = r.deltaUnitPct > 0 ? '+' : '';
     const cls = r.deltaUnitPct > 0 ? 'delta-up' : r.deltaUnitPct < 0 ? 'delta-down' : '';
+    const barPct = Math.min(100, Math.max(4, Math.abs(r.deltaUnitPct) * 2.5));
+    const barTone =
+      r.status === 'hold_violated'
+        ? 'dark'
+        : r.deltaUnitPct > 0
+          ? 'blue'
+          : 'muted';
     return (
-      <div className="price-cell">
+      <div className="price-cell delta-cell">
         <div className={`price-main ${cls}`}>
           {sign}
           {r.deltaUnitPct}%
         </div>
+        {r.deltaUnitPct !== 0 && (
+          <div className="delta-track" aria-hidden="true">
+            <span
+              className={`delta-bar ${barTone}`}
+              style={{ width: `${barPct}%` }}
+            />
+          </div>
+        )}
         {r.deltaUnitAbs !== null && (
           <div className="price-sub">
             {r.deltaUnitAbs > 0 ? '+' : ''}
@@ -644,6 +659,32 @@ export function ResultsView({
             )}
           </div>
         )}
+        <div className="table-footer">
+          <span className="mono">
+            Showing <strong>{filteredRows.length}</strong> of <strong>{summary.totalRows}</strong> audited rows
+          </span>
+          <div className="table-footer-actions">
+            {(filter !== 'all' || query.trim() !== '') && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setFilter('all');
+                  setQuery('');
+                }}
+              >
+                Reset filters
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setViewMode(viewMode === 'table' ? 'cards' : 'table')}
+            >
+              {viewMode === 'table' ? 'Cards view' : 'Table view'}
+            </button>
+          </div>
+        </div>
       </section>
 
       {/* Dispute / Customer Notice / Credit Memo Modal */}
