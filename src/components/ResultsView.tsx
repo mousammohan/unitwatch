@@ -45,6 +45,8 @@ interface ResultsViewProps {
   result: AuditResult;
   recipes: RecipeEntry[];
   decisions: Record<string, ReviewDecision>;
+  externalSearch?: string;
+  externalCreditRequest?: number;
   onDecision: (rowId: string, decision: ReviewDecision) => void;
   onConfirmFuzzy: (fuzzyId: string) => void;
   onRejectFuzzy: (fuzzyId: string) => void;
@@ -71,6 +73,8 @@ export function ResultsView({
   result,
   recipes,
   decisions,
+  externalSearch = '',
+  externalCreditRequest = 0,
   onDecision,
   onConfirmFuzzy,
   onRejectFuzzy,
@@ -81,8 +85,27 @@ export function ResultsView({
 }: ResultsViewProps) {
   const [filter, setFilter] = useState<BentoFilterKey>('all');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
-  const [query, setQuery] = useState('');
+  const [localQuery, setLocalQuery] = useState('');
+  const [lastExtSearch, setLastExtSearch] = useState('');
   const [modalMode, setModalMode] = useState<'dispute' | 'customer' | 'credit' | null>(null);
+  const [lastExtCredit, setLastExtCredit] = useState(0);
+
+  // Sync external Raycast Command Palette triggers without effects
+  if (externalSearch !== lastExtSearch) {
+    setLastExtSearch(externalSearch);
+    if (externalSearch) {
+      setLocalQuery(externalSearch);
+      setFilter('all');
+    }
+  }
+  if (externalCreditRequest !== lastExtCredit) {
+    setLastExtCredit(externalCreditRequest);
+    if (externalCreditRequest > 0) {
+      setModalMode('credit');
+    }
+  }
+  const query = localQuery;
+  const setQuery = setLocalQuery;
 
   const enrichedRows = useMemo(
     () => result.rows.map((r) => ({ ...r, decision: decisions[r.id] ?? r.decision })),

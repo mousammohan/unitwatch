@@ -133,7 +133,7 @@ export function MenuRippleTab({
                     <td className="price-cell">
                       <div className="price-sub">{formatMoney(imp.oldPlateCost, imp.currency, 2)}</div>
                       <div className="price-main" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                        <ArrowRight size={12} color="#64748b" />
+                        <ArrowRight size={12} color="#6B7280" />
                         {formatMoney(imp.newPlateCost, imp.currency, 2)}
                       </div>
                     </td>
@@ -171,7 +171,7 @@ export function MenuRippleTab({
                     <td className="price-cell">
                       {imp.suggestedMenuPrice > imp.menuPrice ? (
                         <>
-                          <div className="price-main" style={{ color: 'var(--teal)' }}>
+                          <div className="price-main" style={{ color: 'var(--blue)' }}>
                             {formatMoney(imp.suggestedMenuPrice, imp.currency, 2)}
                           </div>
                           <div className="price-sub">

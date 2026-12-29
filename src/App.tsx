@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  Calendar,
   CheckCircle2,
   Clock,
   Download,
@@ -11,12 +12,14 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Play,
+  Search,
   ShieldCheck,
   Store,
   Tag,
   Utensils,
   X,
 } from 'lucide-react';
+import { CommandPalette } from './components/CommandPalette';
 import { FileInputCard } from './components/FileInputCard';
 import { HistoryTab } from './components/HistoryTab';
 import { MenuRippleTab } from './components/MenuRippleTab';
@@ -83,64 +86,69 @@ function makeEmptyFileConfig(label: string): FileConfig {
   };
 }
 
-const TAB_META: Record<TabKey, { title: string; subtitle: string }> = {
+const TAB_META: Record<TabKey, { crumb: string; title: string; subtitle: string }> = {
   audit: {
-    title: 'Price Audit Overview',
-    subtitle: 'Compare old vs new supplier lists privately in your browser',
+    crumb: 'Audit Overview',
+    title: 'Audit Overview',
+    subtitle: 'Browser-local supplier price audit, shrinkflation detection, and credit claims',
   },
   menu: {
-    title: 'Menu & Recipe Ripple',
-    subtitle: 'Track how ingredient hikes hit your top 5–20 dishes',
+    crumb: 'Menu Ripple',
+    title: 'Menu Ripple',
+    subtitle: 'Measure how ingredient hikes affect your top 5-20 dishes and products',
   },
   skumap: {
+    crumb: 'SKU Map & Units',
     title: 'SKU Map & Units',
-    subtitle: 'Test pack sizes side by side & map renamed vendor codes',
+    subtitle: 'Compare pack sizes side by side and map renamed vendor codes',
   },
   holds: {
-    title: 'Price Holds & Locks',
-    subtitle: 'Protect agreed rates and get alerted before holds expire',
+    crumb: 'Price Holds',
+    title: 'Price Holds',
+    subtitle: 'Track contracted maximum prices and upcoming lock expirations',
   },
   history: {
+    crumb: 'History & Backup',
     title: 'History & Backup',
-    subtitle: 'Saved snapshots & full JSON export stored only on your device',
+    subtitle: 'Manage local snapshots and export or restore your workspace JSON',
   },
   tester: {
-    title: 'Step 2 Tester Kit',
-    subtitle: 'Templates, anonymization guide & synthetic test sheets',
+    crumb: 'Tester Kit',
+    title: 'Tester Kit',
+    subtitle: 'Templates, anonymization rules, and synthetic edge-case spreadsheets',
   },
 };
 
 export function App() {
   const [tab, setTab] = useState<TabKey>('audit');
-  const [sidebarOpen, setSidebarOpen] = useState(false); // mobile drawer
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false); // desktop compact rail
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
-  // Persisted local workspace data
   const [skuMap, setSkuMap] = useState<SkuMappingEntry[]>(() => loadSkuMap());
   const [priceHolds, setPriceHolds] = useState<PriceHoldEntry[]>(() => loadPriceHolds());
   const [snapshots, setSnapshots] = useState<SavedSnapshot[]>(() => loadSnapshots());
   const [recipes, setRecipes] = useState<RecipeEntry[]>(() => loadRecipes());
 
-  // Audit inputs (strictly empty on first load — zero fake pre-filled data!)
   const [prevRaw, setPrevRaw] = useState('');
   const [currRaw, setCurrRaw] = useState('');
   const [prevConfig, setPrevConfig] = useState<FileConfig>(() => makeEmptyFileConfig('Previous'));
   const [currConfig, setCurrConfig] = useState<FileConfig>(() => makeEmptyFileConfig('Current'));
 
-  // Audit settings
   const [supplierName, setSupplierName] = useState('');
   const [alertThresholdPct, setAlertThresholdPct] = useState(2);
   const [bigJumpPct, setBigJumpPct] = useState(25);
   const [fxRate, setFxRate] = useState(1);
   const [includeDecreasesInNet, setIncludeDecreasesInNet] = useState(true);
 
-  // Audit state
   const [result, setResult] = useState<AuditResult | null>(null);
   const [decisions, setDecisions] = useState<Record<string, ReviewDecision>>({});
   const [confirmedFuzzyIds, setConfirmedFuzzyIds] = useState<string[]>([]);
   const [rejectedFuzzyIds, setRejectedFuzzyIds] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [externalSearch, setExternalSearch] = useState('');
+  const [externalModalRequest, setExternalModalRequest] = useState<number>(0);
 
   useEffect(() => {
     saveSkuMap(skuMap);
@@ -166,10 +174,15 @@ export function App() {
     return () => clearTimeout(t);
   }, [toastMsg]);
 
+  // Global Raycast Cmd+K / Ctrl+K shortcut & Escape close for drawer
   useEffect(() => {
-    if (!sidebarOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSidebarOpen(false);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      } else if (e.key === 'Escape' && sidebarOpen) {
+        setSidebarOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -189,6 +202,24 @@ export function App() {
       ),
     [prevConfig, currConfig]
   );
+
+  const [nowTs] = useState(() => Date.now());
+
+  // Notion Calendar-style Hold Schedule summary
+  const holdStats = useMemo(() => {
+    let active = 0;
+    let expiring = 0;
+    for (const h of priceHolds) {
+      const target = new Date(`${h.validUntil}T23:59:59`).getTime();
+      if (Number.isNaN(target)) continue;
+      const days = Math.ceil((target - nowTs) / (1000 * 60 * 60 * 24));
+      if (days >= 0) {
+        active++;
+        if (days <= 30) expiring++;
+      }
+    }
+    return { active, expiring };
+  }, [priceHolds, nowTs]);
 
   const selectTab = (next: TabKey) => {
     setTab(next);
@@ -278,6 +309,7 @@ export function App() {
     setConfirmedFuzzyIds([]);
     setRejectedFuzzyIds([]);
     setDecisions({});
+    setExternalSearch('');
     setTab('audit');
     setSidebarOpen(false);
 
@@ -290,7 +322,7 @@ export function App() {
       rejected: [],
       supplier: 'Synthetic Foods Co',
     });
-    showToast('Loaded synthetic test sheets + 3 sample dishes');
+    showToast('Loaded synthetic test sheets and 3 sample dishes');
   };
 
   const handleBulkLockPrices = (rows: AuditRow[]) => {
@@ -346,7 +378,7 @@ export function App() {
     const next = [...rejectedFuzzyIds, id];
     setRejectedFuzzyIds(next);
     executeAudit({ rejected: next });
-    showToast('Row split into New + Removed');
+    showToast('Row split into New and Removed');
   };
 
   const handleSaveSnapshot = () => {
@@ -354,7 +386,7 @@ export function App() {
     const snap: SavedSnapshot = {
       id: `snap-${Date.now()}`,
       createdAt: result.createdAt,
-      label: `${result.prevFileName} → ${result.currFileName}`,
+      label: `${result.prevFileName} -> ${result.currFileName}`,
       supplierName: result.supplierName,
       prevFileName: result.prevFileName,
       currFileName: result.currFileName,
@@ -422,9 +454,16 @@ export function App() {
     { key: 'tester', label: 'Tester Kit', icon: FlaskConical },
   ];
 
+  const mobileTabs: Array<{ key: TabKey; label: string; icon: typeof GitCompare }> = [
+    { key: 'audit', label: 'Audit', icon: GitCompare },
+    { key: 'holds', label: 'Holds', icon: Lock },
+    { key: 'skumap', label: 'SKUs', icon: Tag },
+    { key: 'menu', label: 'Menu', icon: Utensils },
+    { key: 'history', label: 'History', icon: Clock },
+  ];
+
   return (
     <div className={`workspace-shell ${sidebarCollapsed ? 'collapsed' : ''}`}>
-      {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
           className="sidebar-backdrop"
@@ -433,7 +472,7 @@ export function App() {
         />
       )}
 
-      {/* Merivo-style Left Sidebar */}
+      {/* Linear-style Left Sidebar */}
       <aside
         className={`sidebar ${sidebarOpen ? 'open' : ''}`}
         aria-label="UnitWatch navigation"
@@ -467,12 +506,38 @@ export function App() {
         </div>
 
         {!sidebarCollapsed && (
-          <div className="workspace-switcher">
-            <Store size={15} className="ws-icon" />
-            <span className="ws-name">
-              {supplierName.trim() || 'Local Workspace'}
-            </span>
-          </div>
+          <>
+            <div className="workspace-switcher">
+              <Store size={14} className="ws-icon" />
+              <span className="ws-name">
+                {supplierName.trim() || 'Local Workspace'}
+              </span>
+            </div>
+
+            {/* Raycast Command Trigger */}
+            <button
+              type="button"
+              className="cmd-trigger"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Open command palette"
+            >
+              <Search size={14} />
+              <span className="cmd-trigger-text">Search anything...</span>
+              <kbd className="cmd-kbd">⌘K</kbd>
+            </button>
+          </>
+        )}
+
+        {sidebarCollapsed && (
+          <button
+            type="button"
+            className="side-link"
+            onClick={() => setPaletteOpen(true)}
+            title="Search (Cmd+K)"
+            aria-label="Search commands"
+          >
+            <Search size={16} />
+          </button>
         )}
 
         <div className="sidebar-nav-groups">
@@ -480,21 +545,23 @@ export function App() {
             {!sidebarCollapsed && <div className="nav-group-label">Audit</div>}
             {coreNav.map((item) => {
               const Icon = item.icon;
+              const isActive = tab === item.key;
               return (
                 <button
                   key={item.key}
                   type="button"
-                  className={`side-link ${tab === item.key ? 'active' : ''}`}
+                  className={`side-link ${isActive ? 'active' : ''}`}
                   onClick={() => selectTab(item.key)}
                   title={item.label}
                 >
-                  <Icon size={17} strokeWidth={tab === item.key ? 2.2 : 1.8} />
+                  <Icon size={16} strokeWidth={isActive ? 2.2 : 1.75} />
                   {!sidebarCollapsed && (
                     <>
                       <span className="side-link-text">{item.label}</span>
                       {typeof item.count === 'number' && (
-                        <span className="side-badge">{item.count}</span>
+                        <span className="side-badge mono">{item.count}</span>
                       )}
+                      {isActive && <span className="side-active-dot" aria-hidden="true" />}
                     </>
                   )}
                 </button>
@@ -506,21 +573,23 @@ export function App() {
             {!sidebarCollapsed && <div className="nav-group-label">Workspace</div>}
             {toolsNav.map((item) => {
               const Icon = item.icon;
+              const isActive = tab === item.key;
               return (
                 <button
                   key={item.key}
                   type="button"
-                  className={`side-link ${tab === item.key ? 'active' : ''}`}
+                  className={`side-link ${isActive ? 'active' : ''}`}
                   onClick={() => selectTab(item.key)}
                   title={item.label}
                 >
-                  <Icon size={17} strokeWidth={tab === item.key ? 2.2 : 1.8} />
+                  <Icon size={16} strokeWidth={isActive ? 2.2 : 1.75} />
                   {!sidebarCollapsed && (
                     <>
                       <span className="side-link-text">{item.label}</span>
                       {typeof item.count === 'number' && (
-                        <span className="side-badge">{item.count}</span>
+                        <span className="side-badge mono">{item.count}</span>
                       )}
+                      {isActive && <span className="side-active-dot" aria-hidden="true" />}
                     </>
                   )}
                 </button>
@@ -529,18 +598,16 @@ export function App() {
           </div>
         </div>
 
-        {/* Bottom Local-First Status Card (Merivo style) */}
         {!sidebarCollapsed && (
           <div className="sidebar-footer-card">
             <div className="sf-top">
               <div className="sf-avatar">
-                <ShieldCheck size={16} />
+                <ShieldCheck size={15} />
               </div>
               <div className="sf-info">
-                <div className="sf-title">Local-First Mode</div>
-                <div className="sf-sub">MIT Free · Zero uploads</div>
+                <div className="sf-title">Local-First · MIT</div>
+                <div className="sf-sub">Zero uploads · Zero trackers</div>
               </div>
-              <span className="privacy-dot" aria-hidden="true" />
             </div>
             <button
               type="button"
@@ -554,9 +621,9 @@ export function App() {
         )}
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       <div className="workspace-main">
-        {/* Clean CoreFlow/Merivo Top Header */}
+        {/* Vercel + Notion Calendar Clean Topbar */}
         <header className="ws-header">
           <div className="ws-header-left">
             <button
@@ -565,63 +632,95 @@ export function App() {
               onClick={() => setSidebarOpen(true)}
               aria-label="Open menu"
             >
-              <Menu size={18} />
+              <Menu size={17} />
             </button>
-            <div>
+            <div className="ws-heading-stack">
+              <div className="ws-breadcrumb desktop-only">
+                Workspace / <span>{meta.crumb}</span>
+              </div>
               <h1 className="ws-title">{meta.title}</h1>
-              <p className="ws-subtitle">{meta.subtitle}</p>
+              <p className="ws-subtitle desktop-only">{meta.subtitle}</p>
             </div>
           </div>
 
           <div className="ws-header-right">
-            <div className="header-pill-nav desktop-only" role="tablist" aria-label="Quick views">
-              {(['audit', 'menu', 'holds', 'history'] as TabKey[]).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === k}
-                  className={`hp-pill ${tab === k ? 'active' : ''}`}
-                  onClick={() => selectTab(k)}
-                >
-                  {k === 'audit' ? 'Overview' : k === 'menu' ? 'Menu' : k === 'holds' ? 'Holds' : 'History'}
-                </button>
-              ))}
-            </div>
+            {/* Notion Calendar-inspired Hold Schedule Timeline Strip */}
+            <button
+              type="button"
+              className="schedule-strip desktop-only"
+              onClick={() => selectTab('holds')}
+              title="Open Price Hold schedule"
+            >
+              <Calendar size={13} className="sched-icon" />
+              <span className="sched-label">Hold Schedule</span>
+              <span className="sched-seg dark mono">
+                {holdStats.active} Active
+              </span>
+              <span className="sched-sep" />
+              <span className={`sched-seg mono ${holdStats.expiring > 0 ? 'blue' : 'muted'}`}>
+                {holdStats.expiring} Expiring
+              </span>
+              <span className="sched-sep" />
+              <span className="sched-seg muted mono">
+                {snapshots.length} Saved
+              </span>
+            </button>
 
-            {tab === 'audit' && (
-              <div className="ws-header-actions">
-                <button
-                  type="button"
-                  className="btn btn-sm pill-shape"
-                  onClick={() => {
-                    triggerDownload(BLANK_CSV_TEMPLATE, 'unitwatch-blank-template.csv');
-                    showToast('Blank CSV template downloaded');
-                  }}
-                >
-                  <Download size={14} />
-                  Template
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-dark btn-sm pill-shape"
-                  onClick={handleLoadSyntheticDemo}
-                >
-                  <FlaskConical size={14} />
-                  Try Sample
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              className="sidebar-collapse-btn mobile-only"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Search commands"
+            >
+              <Search size={16} />
+            </button>
+
+            <div className="ws-header-actions">
+              <button
+                type="button"
+                className="btn btn-sm desktop-only"
+                onClick={() => {
+                  triggerDownload(BLANK_CSV_TEMPLATE, 'unitwatch-blank-template.csv');
+                  showToast('Blank CSV template downloaded');
+                }}
+              >
+                <Download size={13} />
+                Template
+              </button>
+              <button
+                type="button"
+                className="btn btn-blue btn-sm"
+                onClick={handleLoadSyntheticDemo}
+              >
+                <FlaskConical size={13} />
+                Try Sample
+              </button>
+            </div>
           </div>
         </header>
+
+        {/* Compact Mobile Hold Schedule Status Bar */}
+        <button
+          type="button"
+          className="mobile-status-bar mobile-only"
+          onClick={() => selectTab('holds')}
+        >
+          <span className="msb-left">
+            <Calendar size={13} />
+            <span>Hold Schedule: <strong>{holdStats.active} Active</strong></span>
+          </span>
+          <span className="msb-right mono">
+            {holdStats.expiring} expiring · {snapshots.length} saved
+          </span>
+        </button>
 
         <main className="ws-body">
           <div key={tab} className="tab-panel">
             {tab === 'audit' && (
               <>
                 {errorMsg && (
-                  <div className="notice red" style={{ marginBottom: 16 }}>
-                    <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <div className="notice" style={{ marginBottom: 16 }}>
+                    <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
                     <div>{errorMsg}</div>
                   </div>
                 )}
@@ -631,6 +730,8 @@ export function App() {
                     result={result}
                     recipes={recipes}
                     decisions={decisions}
+                    externalSearch={externalSearch}
+                    externalCreditRequest={externalModalRequest}
                     onDecision={(rowId, d) =>
                       setDecisions((prev) => ({ ...prev, [rowId]: d }))
                     }
@@ -643,8 +744,8 @@ export function App() {
                   />
                 )}
 
-                {/* Import / Compare Workspace Cards */}
-                <div className="import-section" style={{ marginTop: result ? 22 : 0 }}>
+                {/* Import / Compare Cards */}
+                <div className="import-section" style={{ marginTop: result ? 20 : 0 }}>
                   <div className="dual-grid">
                     <FileInputCard
                       stepNumber={1}
@@ -683,8 +784,8 @@ export function App() {
                     <div className="fx-banner">
                       <div>
                         <strong>Currency switch detected:</strong> Previous list is{' '}
-                        <code>{prevConfig.currency}</code>, Current list is{' '}
-                        <code>{currConfig.currency}</code>. Enter the exchange rate you were billed.
+                        <code className="mono">{prevConfig.currency}</code>, Current list is{' '}
+                        <code className="mono">{currConfig.currency}</code>. Enter the exchange rate you were billed.
                       </div>
                       <div className="fx-inline">
                         <span className="mono" style={{ fontSize: '0.8rem' }}>
@@ -709,7 +810,7 @@ export function App() {
                   <section className="card run-bar" aria-label="Audit controls">
                     <div className="run-controls">
                       <div className="field wide">
-                        <label htmlFor="supplier-name">Supplier Name (for report &amp; credit memo)</label>
+                        <label htmlFor="supplier-name">Supplier Name (report &amp; credit memo)</label>
                         <input
                           id="supplier-name"
                           type="text"
@@ -743,17 +844,7 @@ export function App() {
                           onChange={(e) => setBigJumpPct(parseFloat(e.target.value) || 25)}
                         />
                       </div>
-                      <label
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          fontSize: '0.8rem',
-                          color: 'var(--ink-secondary)',
-                          paddingBottom: 7,
-                          cursor: 'pointer',
-                        }}
-                      >
+                      <label className="checkbox-inline">
                         <input
                           type="checkbox"
                           checked={includeDecreasesInNet}
@@ -766,11 +857,11 @@ export function App() {
                     <button
                       id="run-audit-btn"
                       type="button"
-                      className="btn btn-dark btn-lg pill-shape"
+                      className="btn btn-dark btn-lg"
                       disabled={!canRun}
                       onClick={() => executeAudit()}
                     >
-                      <Play size={16} />
+                      <Play size={15} />
                       Run Audit
                     </button>
                   </section>
@@ -779,17 +870,17 @@ export function App() {
                 {!result && (
                   <section className="card">
                     <div className="empty-state">
-                      <GitCompare size={28} color="#3d7a47" />
-                      <h3>Ready for your first comparison</h3>
+                      <GitCompare size={24} className="empty-icon" />
+                      <h3>Ready for your first price audit</h3>
                       <p>
-                        Paste or upload two price lists above to unlock the live Bento dashboard, health score matrix, Menu Ripple, and Vendor Credit Memo. Zero uploads, zero fake data.
+                        Paste or upload two price lists above to generate the variance chart, stability matrix, Menu Ripple impact, and Vendor Credit Memo. Zero uploads, zero fake pre-filled data.
                       </p>
                       <button
                         type="button"
-                        className="btn btn-dark pill-shape"
+                        className="btn btn-dark"
                         onClick={handleLoadSyntheticDemo}
                       >
-                        <FlaskConical size={15} />
+                        <FlaskConical size={14} />
                         Try with Synthetic Test Sheets
                       </button>
                       <ShrinkflationShowcase />
@@ -846,10 +937,10 @@ export function App() {
           </div>
         </main>
 
-        <footer className="app-footer">
+        <footer className="app-footer desktop-only">
           <div className="footer-inner">
             <span>
-              <strong>UnitWatch</strong> — Open-source (MIT) local-first supplier price-creep &amp; shrinkflation dashboard.
+              <strong>UnitWatch</strong> — Open-source (MIT) browser-local supplier price audit.
             </span>
             <span>
               Calculations are informational only; verify before issuing payments or changing retail prices.
@@ -858,9 +949,51 @@ export function App() {
         </footer>
       </div>
 
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="mobile-bottom-nav mobile-only" aria-label="Mobile navigation">
+        {mobileTabs.map((item) => {
+          const Icon = item.icon;
+          const isActive = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              className={`mb-tab ${isActive ? 'active' : ''}`}
+              onClick={() => selectTab(item.key)}
+            >
+              <Icon size={17} strokeWidth={isActive ? 2.2 : 1.75} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Raycast-style Command Palette */}
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        auditResult={result}
+        canRunAudit={canRun}
+        onNavigate={selectTab}
+        onTrySample={handleLoadSyntheticDemo}
+        onRunAudit={() => {
+          selectTab('audit');
+          executeAudit();
+        }}
+        onOpenCreditMemo={() => {
+          selectTab('audit');
+          setExternalModalRequest((n) => n + 1);
+        }}
+        onExportBackup={handleQuickBackup}
+        onSearchSku={(sku) => {
+          selectTab('audit');
+          setExternalSearch(sku);
+        }}
+      />
+
       {toastMsg && (
         <div className="toast" role="status" aria-live="polite">
-          <CheckCircle2 size={15} color="#4ade80" />
+          <CheckCircle2 size={14} />
           {toastMsg}
         </div>
       )}

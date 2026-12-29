@@ -102,19 +102,19 @@ export function TesterKitTab({ onLoadSyntheticDemo, onToast }: TesterKitTabProps
           <div className="card-body">
             <ul className="checklist">
               <li>
-                <CheckCircle2 size={15} color="#0d7a6e" style={{ flexShrink: 0, marginTop: 2 }} />
+                <CheckCircle2 size={15} color="#2563EB" style={{ flexShrink: 0, marginTop: 2 }} />
                 <span><strong>Delete</strong> supplier name, logo, email, phone, and account number before sending.</span>
               </li>
               <li>
-                <CheckCircle2 size={15} color="#0d7a6e" style={{ flexShrink: 0, marginTop: 2 }} />
+                <CheckCircle2 size={15} color="#2563EB" style={{ flexShrink: 0, marginTop: 2 }} />
                 <span><strong>Rename</strong> files to <code>old-list.csv</code> and <code>new-list.csv</code>.</span>
               </li>
               <li>
-                <CheckCircle2 size={15} color="#0d7a6e" style={{ flexShrink: 0, marginTop: 2 }} />
+                <CheckCircle2 size={15} color="#2563EB" style={{ flexShrink: 0, marginTop: 2 }} />
                 <span><strong>Keep only:</strong> SKU, Barcode, Item Name, Pack Size, Cost, Currency, Selling Price, Monthly Qty.</span>
               </li>
               <li>
-                <CheckCircle2 size={15} color="#0d7a6e" style={{ flexShrink: 0, marginTop: 2 }} />
+                <CheckCircle2 size={15} color="#2563EB" style={{ flexShrink: 0, marginTop: 2 }} />
                 <span><strong>Never share</strong> passwords, tax IDs, customer data, or bank details.</span>
               </li>
             </ul>

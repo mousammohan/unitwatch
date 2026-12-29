@@ -147,7 +147,7 @@ export function SkuMapTab({ skuMap, onChange, onToast }: SkuMapTabProps) {
                 <span className="mono" style={{ fontSize: '0.96rem', fontWeight: 600 }}>
                   {formatMoney(quickDiff.u1!, 'USD', 3)}/{quickDiff.unit}
                 </span>
-                <ArrowRight size={15} color="#64748b" />
+                <ArrowRight size={15} color="#6B7280" />
                 <span className="mono" style={{ fontSize: '0.96rem', fontWeight: 700 }}>
                   {formatMoney(quickDiff.u2!, 'USD', 3)}/{quickDiff.unit}
                 </span>
