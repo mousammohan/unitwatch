@@ -26,32 +26,27 @@ import {
   formatMoney,
   triggerDownload,
 } from '../engine/export';
-import {
-  buildCreditClaimPack,
-  computeRecipeImpacts,
-  getFixOneThingInsight,
-} from '../engine/recipes';
 import type {
   AuditResult,
   AuditRow,
   AuditStatus,
-  RecipeEntry,
+  CreditClaimPack,
   ReviewDecision,
 } from '../engine/types';
-import { BentoDashboard } from './BentoDashboard';
 import type { BentoFilterKey } from './BentoDashboard';
 
 interface ResultsViewProps {
   result: AuditResult;
-  recipes: RecipeEntry[];
+  claimPack: CreditClaimPack;
   decisions: Record<string, ReviewDecision>;
+  activeFilter: BentoFilterKey;
+  onSelectFilter: (key: BentoFilterKey) => void;
   externalSearch?: string;
   externalCreditRequest?: number;
   onDecision: (rowId: string, decision: ReviewDecision) => void;
   onConfirmFuzzy: (fuzzyId: string) => void;
   onRejectFuzzy: (fuzzyId: string) => void;
   onBulkLockPrices: (rows: AuditRow[]) => void;
-  onOpenRecipes: () => void;
   onSaveSnapshot: () => void;
   onToast: (msg: string) => void;
 }
@@ -71,19 +66,19 @@ const STATUS_LABELS: Record<AuditStatus, string> = {
 
 export function ResultsView({
   result,
-  recipes,
+  claimPack,
   decisions,
+  activeFilter: filter,
+  onSelectFilter: setFilter,
   externalSearch = '',
   externalCreditRequest = 0,
   onDecision,
   onConfirmFuzzy,
   onRejectFuzzy,
   onBulkLockPrices,
-  onOpenRecipes,
   onSaveSnapshot,
   onToast,
 }: ResultsViewProps) {
-  const [filter, setFilter] = useState<BentoFilterKey>('all');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [localQuery, setLocalQuery] = useState('');
   const [lastExtSearch, setLastExtSearch] = useState('');
@@ -95,7 +90,6 @@ export function ResultsView({
     setLastExtSearch(externalSearch);
     if (externalSearch) {
       setLocalQuery(externalSearch);
-      setFilter('all');
     }
   }
   if (externalCreditRequest !== lastExtCredit) {
@@ -157,21 +151,6 @@ export function ResultsView({
     summary.dataWarnings +
     summary.incompatible;
 
-  const recipeImpacts = useMemo(
-    () => computeRecipeImpacts(result, recipes),
-    [result, recipes]
-  );
-
-  const insight = useMemo(
-    () => getFixOneThingInsight(result, recipeImpacts),
-    [result, recipeImpacts]
-  );
-
-  const claimPack = useMemo(
-    () => buildCreditClaimPack(result, decisions),
-    [result, decisions]
-  );
-
   const modalText =
     modalMode === 'dispute'
       ? buildSupplierDisputeMessage(result, enrichedRows)
@@ -226,17 +205,6 @@ export function ResultsView({
 
   return (
     <div id="audit-results">
-      {/* Merivo + CoreFlow Signature Bento Dashboard */}
-      <BentoDashboard
-        result={result}
-        insight={insight}
-        claimPack={claimPack}
-        activeFilter={filter}
-        onSelectFilter={setFilter}
-        onOpenCreditMemo={() => setModalMode('credit')}
-        onOpenRecipes={onOpenRecipes}
-      />
-
       {/* Results Surface */}
       <section className="card">
         <div className="results-toolbar">

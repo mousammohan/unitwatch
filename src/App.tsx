@@ -19,6 +19,8 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
+import { BentoDashboard } from './components/BentoDashboard';
+import type { BentoFilterKey } from './components/BentoDashboard';
 import { CommandPalette } from './components/CommandPalette';
 import { FileInputCard } from './components/FileInputCard';
 import { HistoryTab } from './components/HistoryTab';
@@ -31,6 +33,11 @@ import { TesterKitTab } from './components/TesterKitTab';
 import { runAudit } from './engine/audit';
 import { triggerDownload } from './engine/export';
 import { autoMapColumns, parseSheet } from './engine/parser';
+import {
+  buildCreditClaimPack,
+  computeRecipeImpacts,
+  getFixOneThingInsight,
+} from './engine/recipes';
 import {
   BLANK_CSV_TEMPLATE,
   SYNTHETIC_CURR_CSV,
@@ -142,6 +149,7 @@ export function App() {
   const [includeDecreasesInNet, setIncludeDecreasesInNet] = useState(true);
 
   const [result, setResult] = useState<AuditResult | null>(null);
+  const [activeFilter, setActiveFilter] = useState<BentoFilterKey>('all');
   const [decisions, setDecisions] = useState<Record<string, ReviewDecision>>({});
   const [confirmedFuzzyIds, setConfirmedFuzzyIds] = useState<string[]>([]);
   const [rejectedFuzzyIds, setRejectedFuzzyIds] = useState<string[]>([]);
@@ -149,6 +157,28 @@ export function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [externalSearch, setExternalSearch] = useState('');
   const [externalModalRequest, setExternalModalRequest] = useState<number>(0);
+
+  const recipeImpacts = useMemo(
+    () => (result ? computeRecipeImpacts(result, recipes) : []),
+    [result, recipes]
+  );
+
+  const insight = useMemo(
+    () => (result ? getFixOneThingInsight(result, recipeImpacts) : null),
+    [result, recipeImpacts]
+  );
+
+  const claimPack = useMemo(
+    () => (result ? buildCreditClaimPack(result, decisions) : null),
+    [result, decisions]
+  );
+
+  const scrollToImport = () => {
+    const el = document.getElementById('import-lists');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   useEffect(() => {
     saveSkuMap(skuMap);
@@ -309,6 +339,7 @@ export function App() {
     setConfirmedFuzzyIds([]);
     setRejectedFuzzyIds([]);
     setDecisions({});
+    setActiveFilter('all');
     setExternalSearch('');
     setTab('audit');
     setSidebarOpen(false);
@@ -436,6 +467,7 @@ export function App() {
     setPrevConfig(makeEmptyFileConfig('Previous'));
     setCurrConfig(makeEmptyFileConfig('Current'));
     setDecisions({});
+    setActiveFilter('all');
     setConfirmedFuzzyIds([]);
     setRejectedFuzzyIds([]);
     localStorage.clear();
@@ -636,7 +668,7 @@ export function App() {
             </button>
             <div className="ws-heading-stack">
               <div className="ws-breadcrumb desktop-only">
-                Workspace / <span>{meta.crumb}</span>
+                {tab === 'audit' ? 'Dashboard' : 'Workspace'} / <span>{meta.crumb}</span>
               </div>
               <h1 className="ws-title">{meta.title}</h1>
               <p className="ws-subtitle desktop-only">{meta.subtitle}</p>
@@ -725,11 +757,48 @@ export function App() {
                   </div>
                 )}
 
-                {result && (
+                {/* Always-visible 12-Column Bento Dashboard */}
+                <BentoDashboard
+                  result={result}
+                  insight={insight}
+                  claimPack={claimPack}
+                  activeFilter={activeFilter}
+                  onSelectFilter={setActiveFilter}
+                  onOpenCreditMemo={() => setExternalModalRequest((n) => n + 1)}
+                  onOpenRecipes={() => selectTab('menu')}
+                  onTrySample={handleLoadSyntheticDemo}
+                  onScrollToImport={scrollToImport}
+                />
+
+                {/* Full-width Blue-Bordered Notice Strip */}
+                <div className="notice-strip" role="note">
+                  <div>
+                    <strong>Notice:</strong>{' '}
+                    {result ? (
+                      <>
+                        Comparing <strong>{result.prevFileName}</strong> against{' '}
+                        <strong>{result.currFileName}</strong> locally in this browser.{' '}
+                        <span className="mono">{result.summary.holdViolated}</span> hold breach
+                        {result.summary.holdViolated === 1 ? '' : 'es'} and{' '}
+                        <span className="mono">{result.summary.shrinkflation}</span> shrinkflation item
+                        {result.summary.shrinkflation === 1 ? '' : 's'} detected.
+                      </>
+                    ) : (
+                      <>
+                        Your spreadsheets stay 100% in this browser with zero uploads. Upload two
+                        price lists below or click <strong>Try Sample</strong> to populate this dashboard.
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {result && claimPack && (
                   <ResultsView
                     result={result}
-                    recipes={recipes}
+                    claimPack={claimPack}
                     decisions={decisions}
+                    activeFilter={activeFilter}
+                    onSelectFilter={setActiveFilter}
                     externalSearch={externalSearch}
                     externalCreditRequest={externalModalRequest}
                     onDecision={(rowId, d) =>
@@ -738,14 +807,13 @@ export function App() {
                     onConfirmFuzzy={handleConfirmFuzzy}
                     onRejectFuzzy={handleRejectFuzzy}
                     onBulkLockPrices={handleBulkLockPrices}
-                    onOpenRecipes={() => selectTab('menu')}
                     onSaveSnapshot={handleSaveSnapshot}
                     onToast={showToast}
                   />
                 )}
 
                 {/* Import / Compare Cards */}
-                <div className="import-section" style={{ marginTop: result ? 20 : 0 }}>
+                <div id="import-lists" className="import-section" style={{ marginTop: result ? 20 : 0 }}>
                   <div className="dual-grid">
                     <FileInputCard
                       stepNumber={1}
@@ -869,20 +937,7 @@ export function App() {
 
                 {!result && (
                   <section className="card">
-                    <div className="empty-state">
-                      <GitCompare size={24} className="empty-icon" />
-                      <h3>Ready for your first price audit</h3>
-                      <p>
-                        Paste or upload two price lists above to generate the variance chart, stability matrix, Menu Ripple impact, and Vendor Credit Memo. Zero uploads, zero fake pre-filled data.
-                      </p>
-                      <button
-                        type="button"
-                        className="btn btn-dark"
-                        onClick={handleLoadSyntheticDemo}
-                      >
-                        <FlaskConical size={14} />
-                        Try with Synthetic Test Sheets
-                      </button>
+                    <div className="empty-state" style={{ paddingTop: 10 }}>
                       <ShrinkflationShowcase />
                     </div>
                   </section>
@@ -987,6 +1042,7 @@ export function App() {
         onExportBackup={handleQuickBackup}
         onSearchSku={(sku) => {
           selectTab('audit');
+          setActiveFilter('all');
           setExternalSearch(sku);
         }}
       />
