@@ -2468,7 +2468,32 @@ code {
   }
 
   .ws-header {
-    padding: 12px 14px;
+    padding: 10px 12px;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .ws-header-left {
+    gap: 8px;
+  }
+
+  .ws-title {
+    font-size: 1.15rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ws-header-right {
+    flex-wrap: nowrap;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .ws-header-actions .btn {
+    min-height: 30px;
+    padding: 5px 10px;
+    font-size: 0.74rem;
   }
 
   .ws-body {
@@ -2532,6 +2557,7 @@ code {
     left: 14px;
     right: 14px;
     transform: none;
+    animation-name: toastIn;
     white-space: normal;
     justify-content: center;
     text-align: center;

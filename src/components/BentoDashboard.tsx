@@ -88,7 +88,7 @@ export function BentoDashboard({
     const items = result.rows
       .filter((r) => r.deltaUnitPct !== null)
       .sort((a, b) => (a.deltaUnitPct ?? 0) - (b.deltaUnitPct ?? 0))
-      .slice(-8);
+      .slice(-6);
 
     if (items.length < 2) {
       return {
