@@ -123,7 +123,7 @@ export function BentoDashboard({
         label: `${(peakPt.row.deltaUnitPct ?? 0) > 0 ? '+' : ''}${peakPt.row.deltaUnitPct}%`,
         sub: peakPt.row.sku,
       },
-      labels: items.slice(0, 6).map((r) =>
+      labels: items.map((r) =>
         r.sku.replace(/-NEW$/i, '').slice(0, 7).replace(/[-_\s]+$/, '')
       ),
       points: pts,
@@ -292,7 +292,7 @@ export function BentoDashboard({
           <div className="bento-matrix-foot">
             <span className="matrix-pct mono">{Math.round(animHealthPct)}% Stability</span>
             <span className="bento-mini-meta">
-              {alertsTotal} of {comparableTotal} fluctuating
+              {Math.max(0, comparableTotal - safeCount)} of {comparableTotal} fluctuating
             </span>
           </div>
         </section>

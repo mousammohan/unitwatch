@@ -2282,11 +2282,12 @@ code {
 
 .toast {
   position: fixed;
-  bottom: 22px;
-  right: 22px;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
   background: var(--ink);
   color: #ffffff;
-  padding: 10px 16px;
+  padding: 9px 16px;
   border-radius: 999px;
   font-size: 0.82rem;
   font-weight: 500;
@@ -2295,7 +2296,19 @@ code {
   display: flex;
   align-items: center;
   gap: 8px;
-  animation: toastIn 200ms ease both;
+  white-space: nowrap;
+  animation: toastCenterIn 180ms ease both;
+}
+
+@keyframes toastCenterIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
 .app-footer {
@@ -2476,7 +2489,10 @@ code {
     bottom: 72px;
     left: 14px;
     right: 14px;
+    transform: none;
+    white-space: normal;
     justify-content: center;
+    text-align: center;
   }
 }
 
